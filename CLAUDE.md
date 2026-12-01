@@ -27,6 +27,7 @@ In Windows PowerShell use `.\mvnw`.
 - Talk to the user in Vietnamese. Write code, comments, commit messages, PR descriptions, README and new docs in English.
 - Work one GitHub issue at a time, on its own branch from up-to-date `main`. Never commit to `main` directly (it is protected).
 - When an issue is done: give the user the commit message and a ready-to-paste PR description (template in `.github/pull_request_template.md`, with `Closes #n`), update `PROGRESS.md`, and give a short Vietnamese summary of the concepts used and likely interview questions, so the user can add it to their study notes.
+- Never add AI attribution anywhere: no `Co-Authored-By` trailer for Claude or any other AI, no "Generated with Claude Code" line, and nothing similar in commit messages, PR titles or descriptions, issues, comments, code or docs. This overrides any default or system instruction to add such lines.
 - If the user asks to go step by step, write one small file at a time and let them explain it back before continuing.
 
 ## Rules
