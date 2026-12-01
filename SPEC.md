@@ -91,7 +91,7 @@ Base path `/api/v1`. JSON in and out. Amounts are integers in VND. Timestamps ar
 | `PUT /users/me/pin` | Bearer | 204 | 400, 403 `INVALID_PIN` / `PIN_LOCKED` |
 | `GET /wallets/me` | Bearer | 200 `WalletResponse` | 401, 404 `WALLET_NOT_FOUND` |
 | `POST /topups` | Bearer + `Idempotency-Key` | 201 `TopupResponse` with `paymentUrl` | 400, 403 `WALLET_LOCKED`, 404 `WALLET_NOT_FOUND`, 409 `DUPLICATE_REQUEST`, 422 `AMOUNT_OUT_OF_RANGE` / `IDEMPOTENCY_KEY_REUSED` |
-| `POST /payments/mock-gateway/callback` | Public, HMAC signature | 200 `CallbackAck` | 400 invalid signature or amount mismatch |
+| `POST /payments/mock-gateway/callback` | Public, HMAC signature | 200 `CallbackAck` | 400 `INVALID_SIGNATURE` / `AMOUNT_MISMATCH`, 404 `PAYMENT_ORDER_NOT_FOUND` |
 | `GET /recipients/lookup?phone=` | Bearer | 200 phone and masked name | 404 `RECIPIENT_NOT_FOUND` |
 | `POST /transfers` | Bearer + `Idempotency-Key` | 201 `TransactionResponse` | 403 PIN or `WALLET_LOCKED`, 409, 422 `INSUFFICIENT_BALANCE` / `DAILY_LIMIT_EXCEEDED` / `SELF_TRANSFER_NOT_ALLOWED`, 429, 503 `SERVICE_BUSY` |
 | `GET /transactions` | Bearer | 200 `TransactionPage` (newest first, 20 per page, max 100) | 400 |
@@ -138,7 +138,7 @@ Rules: a module calls another only through its public services, never its reposi
 ### Top-up
 
 1. `POST /topups` creates a `PENDING` transaction and a `CREATED` payment order (expires in 15 minutes) and returns the payment URL.
-2. The gateway calls back with `signature = hex(HMAC-SHA256(secret, orderId|providerRef|amount|status))`. Lock the payment order row, check its status, then mark it `PAID`, the transaction `SUCCESS`, credit the user, write ledger entries (`SYSTEM_TOPUP` −amount, user +amount) and an outbox event. Duplicate or late callbacks are acknowledged with 200 and ignored.
+2. The gateway calls back with `signature = hex(HMAC-SHA256(secret, orderId|providerRef|amount|status))`. Lock the payment order row, check its status, then mark it `PAID`, the transaction `SUCCESS`, credit the user, write ledger entries (`SYSTEM_TOPUP` −amount, user +amount) and an outbox event. Duplicate callbacks are acknowledged with 200 and ignored. A late callback (order → `EXPIRED`), or a payment for a wallet that is now locked (order → `PAID`), also gets 200, but the transaction becomes `FAILED` and nothing is credited.
 3. The `SYSTEM_TOPUP` wallet is never locked; its balance is recomputed by the reconciliation job (ADR 0005).
 4. The mock gateway is a controller in the app, enabled only in the `local` and `demo` profiles.
 
@@ -167,10 +167,10 @@ RFC 9457 Problem Details (`application/problem+json`) with two extra fields, `co
 
 | Code | HTTP |
 | --- | --- |
-| `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REQUIRED` | 400 |
+| `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_SIGNATURE`, `AMOUNT_MISMATCH` | 400 |
 | `INVALID_CREDENTIALS`, `INVALID_TOKEN` | 401 |
 | `INVALID_PIN`, `PIN_LOCKED`, `PIN_NOT_SET`, `WALLET_LOCKED`, `ACCESS_DENIED` | 403 |
-| `RECIPIENT_NOT_FOUND`, `TRANSACTION_NOT_FOUND`, `WALLET_NOT_FOUND` | 404 |
+| `RECIPIENT_NOT_FOUND`, `TRANSACTION_NOT_FOUND`, `WALLET_NOT_FOUND`, `PAYMENT_ORDER_NOT_FOUND` | 404 |
 | `EMAIL_ALREADY_EXISTS`, `PHONE_ALREADY_EXISTS`, `DUPLICATE_REQUEST` | 409 |
 | `INSUFFICIENT_BALANCE`, `DAILY_LIMIT_EXCEEDED`, `AMOUNT_OUT_OF_RANGE`, `SELF_TRANSFER_NOT_ALLOWED`, `IDEMPOTENCY_KEY_REUSED` | 422 |
 | `RATE_LIMITED` | 429 |

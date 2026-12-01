@@ -2,6 +2,7 @@ package com.khoaphamlee.wallet.transaction.application;
 
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
+import com.khoaphamlee.wallet.transaction.domain.FailureReason;
 import com.khoaphamlee.wallet.transaction.domain.ReferenceCode;
 import com.khoaphamlee.wallet.transaction.domain.Transaction;
 import com.khoaphamlee.wallet.transaction.infra.TransactionRepository;
@@ -59,5 +60,36 @@ public class TransactionService {
             throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REUSED);
         }
         return existing.map(TransactionSummary::from);
+    }
+
+    /** @throws IllegalStateException if it does not exist: callers pass an id from a foreign key */
+    @Transactional(readOnly = true)
+    public TransactionSummary getById(UUID transactionId) {
+        return TransactionSummary.from(load(transactionId));
+    }
+
+    /**
+     * Marks a {@code PENDING} transaction as {@code SUCCESS}, inside the caller's database transaction.
+     *
+     * <p>This method takes no lock. The caller must make sure that only one thread completes the
+     * transaction; for top-ups, the lock on the payment order does that.
+     *
+     * @throws IllegalStateException if the transaction is already completed (BR-07)
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markSucceeded(UUID transactionId) {
+        load(transactionId).succeed(clock.instant());
+    }
+
+    /** Same rules as {@link #markSucceeded}, for a transaction that failed. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markFailed(UUID transactionId, FailureReason reason) {
+        load(transactionId).fail(reason, clock.instant());
+    }
+
+    private Transaction load(UUID transactionId) {
+        return transactions
+                .findById(transactionId)
+                .orElseThrow(() -> new IllegalStateException("Transaction " + transactionId + " does not exist"));
     }
 }

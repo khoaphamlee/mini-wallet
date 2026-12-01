@@ -3,6 +3,7 @@ package com.khoaphamlee.wallet.payment.mock;
 import com.khoaphamlee.wallet.payment.domain.PaymentResult;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -11,7 +12,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Signs mock gateway callbacks. The wallet will check the signature with the same secret (#10).
+ * Signs mock gateway callbacks, and checks the signature with the same secret when one arrives.
  *
  * <p>HMAC instead of a plain hash: anyone can compute SHA-256 of a callback they made up, but only
  * someone who knows the secret can compute its HMAC.
@@ -39,5 +40,14 @@ public class MockGatewaySigner {
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException("HmacSHA256 is always available in the JDK", ex);
         }
+    }
+
+    /**
+     * Compares in constant time. {@code String.equals} stops at the first different character, so its
+     * response time could help an attacker guess a valid signature one character at a time.
+     */
+    public boolean isValid(String signature, UUID orderId, String providerRef, long amount, PaymentResult status) {
+        byte[] expected = sign(orderId, providerRef, amount, status).getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expected, signature.getBytes(StandardCharsets.UTF_8));
     }
 }

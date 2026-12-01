@@ -144,6 +144,11 @@ sequenceDiagram
 
 - `paymentUrl` được tạo **trước** khi mở DB transaction, vì cổng thanh toán thật có thể cần gọi qua mạng. DB transaction chỉ bao hai lệnh INSERT.
 - Callback có thể đến nhiều lần hoặc đến muộn. Khóa dòng `payment_orders` rồi kiểm tra trạng thái giúp chỉ cộng tiền đúng một lần.
+- Kiểm tra chữ ký trước mọi bước khác (so sánh constant-time bằng `MessageDigest.isEqual`), nên callback giả không dò được đơn có tồn tại hay không. Số tiền được kiểm tra sau khi khóa đơn.
+- Thứ tự khóa: `payment_orders` trước, ví người dùng sau.
+- Callback đến khi đơn vẫn `CREATED` nhưng đã quá `expires_at`: đơn thành `EXPIRED`, giao dịch `FAILED` (`PAYMENT_EXPIRED`), không cộng tiền. Kết quả không phụ thuộc job hết hạn đã chạy hay chưa.
+- Đã thanh toán nhưng ví bị khóa sau khi tạo đơn (BR-08): đơn `PAID`, giao dịch `FAILED` (`WALLET_LOCKED`), không cộng tiền.
+- Nếu cổng báo thanh toán thành công mà rơi vào một trong hai trường hợp trên, ứng dụng ghi log WARN để hoàn tiền thủ công (hoàn tiền tự động nằm ngoài phạm vi).
 - Luôn trả 200 cho callback hợp lệ, kể cả khi bỏ qua, để cổng thanh toán không gửi lại mãi.
 - Ví hệ thống `SYSTEM_TOPUP` chỉ được ghi dòng ledger, không bị khóa (ADR 0005).
 - Job chạy mỗi phút chuyển các đơn `CREATED` đã quá `expires_at` sang `EXPIRED`, giao dịch tương ứng sang `FAILED`.
@@ -153,7 +158,7 @@ sequenceDiagram
 - `GET /mock-gateway/pay/{orderId}` hiện trang có nút "Thanh toán thành công" và "Thất bại".
 - Bấm nút thì server của trang (không phải trình duyệt) gọi callback qua HTTP với chữ ký `HMAC-SHA256(secret, orderId|providerRef|amount|status)`, giống cách VNPay và MoMo ký.
 - Nhờ dùng cùng giao thức, sau này thay bằng sandbox thật chỉ cần viết thêm một class implement `PaymentGateway`.
-- Toàn bộ code nằm trong package `payment.mock`. Nếu chạy `prod` mà không có `demo` (và chưa có cổng thật), ứng dụng không có bean `PaymentGateway` nên không khởi động.
+- Toàn bộ code riêng của cổng giả lập, kể cả endpoint callback và bước kiểm tra chữ ký, nằm trong package `payment.mock`. Phần xử lý kết quả dùng chung cho mọi cổng nằm ở `PaymentCallbackService`. Nếu chạy `prod` mà không có `demo` (và chưa có cổng thật), ứng dụng không có bean `PaymentGateway` nên không khởi động.
 
 ## 5. Idempotency
 
@@ -203,10 +208,10 @@ Mọi lỗi trả về theo chuẩn Problem Details (RFC 9457), Content-Type `ap
 
 | Mã lỗi | HTTP |
 | --- | --- |
-| `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REQUIRED` | 400 |
+| `VALIDATION_ERROR`, `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_SIGNATURE`, `AMOUNT_MISMATCH` | 400 |
 | `INVALID_CREDENTIALS`, `INVALID_TOKEN` | 401 |
 | `INVALID_PIN`, `PIN_LOCKED`, `PIN_NOT_SET`, `WALLET_LOCKED`, `ACCESS_DENIED` | 403 |
-| `RECIPIENT_NOT_FOUND`, `TRANSACTION_NOT_FOUND`, `WALLET_NOT_FOUND` | 404 |
+| `RECIPIENT_NOT_FOUND`, `TRANSACTION_NOT_FOUND`, `WALLET_NOT_FOUND`, `PAYMENT_ORDER_NOT_FOUND` | 404 |
 | `EMAIL_ALREADY_EXISTS`, `PHONE_ALREADY_EXISTS`, `DUPLICATE_REQUEST` | 409 |
 | `INSUFFICIENT_BALANCE`, `DAILY_LIMIT_EXCEEDED`, `AMOUNT_OUT_OF_RANGE`, `SELF_TRANSFER_NOT_ALLOWED`, `IDEMPOTENCY_KEY_REUSED` | 422 |
 | `RATE_LIMITED` | 429 |

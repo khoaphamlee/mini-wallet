@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-01, with #9. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-01, with #10. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. Week 5 is in progress: #7, #8 and #9 are done. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–5 of the 12-week plan are done, ahead of schedule. Week 6 (transfers) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -22,14 +22,11 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#4] Registration `POST /auth/register` (PR #24)
   - [x] [#5] Login `POST /auth/login`, access and refresh tokens (PR #25)
   - [x] [#6] Refresh rotation `POST /auth/refresh`, logout `POST /auth/logout` (PR #26)
-
-### In progress
-
-- [ ] Week 5 — Wallet and ledger
+- [x] Week 5 — Wallet and ledger
   - [x] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05) (PR #28)
   - [x] [#8] Ledger service: double-entry entries (NFR-7) (PR #29)
-  - [x] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06)
-  - [ ] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
+  - [x] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06) (PR #31)
+  - [x] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
 
 ### Not started
 
@@ -99,14 +96,24 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Transaction and top-up behaviour**
 
-- The `transaction` module (`com.khoaphamlee.wallet.transaction`) owns the `transactions` table, because both `payment` and `transfer` write to it. It imports only `common`. Callers get a `TransactionSummary`, never the `Transaction` entity. `TransactionService.createPendingTopup` uses `Propagation.MANDATORY`. `Transaction` and `PaymentOrder` do not map every column yet; map the rest when a feature needs them (#10: `failure_reason`, `completed_at`, `provider_ref`, `raw_callback`).
+- The `transaction` module (`com.khoaphamlee.wallet.transaction`) owns the `transactions` table, because both `payment` and `transfer` write to it. It imports only `common`. Callers get a `TransactionSummary`, never the `Transaction` entity. `TransactionService.createPendingTopup` uses `Propagation.MANDATORY`. `Transaction` does not map `note` yet; transfers will (#13). `succeed` and `fail` only accept a `PENDING` transaction (BR-07).
 - `TopupService.create` is not `@Transactional`. It checks the amount and looks for an existing order, checks the wallet, creates the payment URL (a real gateway may need a network call), then uses `TransactionTemplate` for the two INSERTs only.
 - Idempotency, database part only (Redis comes in #15): `IdempotencyKey.parse` (in `common.idempotency`) accepts only full UUIDs. The request hash is `SHA-256("TOPUP|" + amount)`; the prefix separates request types. The same key and amount return the existing order with 201 and its current status. Another amount returns 422 `IDEMPOTENCY_KEY_REUSED`. A race is caught as `DataIntegrityViolationException`, then the order is read again **after** the rollback; if there is none, the error is rethrown. Until #15, `DUPLICATE_REQUEST` is never returned and keys do not expire after 24 hours.
 - `PaymentOrder` ids are chosen by the application (the payment URL contains them), so it implements `Persistable` to avoid a SELECT before the INSERT. `expiresAt` is cut to microseconds, the precision PostgreSQL stores.
-- A locked wallet gets 403 `WALLET_LOCKED` when creating a top-up. The check takes no lock, so #10 must decide what happens when a wallet is locked after the order is created.
+- A locked wallet gets 403 `WALLET_LOCKED` when creating a top-up. The check takes no lock; the callback checks again under the lock (see below).
 - `spring.jackson.deserialization.accept-float-as-int: false`: by default `10000.5` was read as `10000`. It is now a 400 in every request body.
 - Reference code: `TX` + date in Vietnam (`yyMMdd`) + 10 random characters (50 bits), without I, L, O and U.
-- The mock gateway is in `payment.mock`, only in profiles `local` and `demo` (`MockGatewayProfileTests` guards this). `prod` alone has no `PaymentGateway` bean, so the application does not start. The page `/mock-gateway/pay/{orderId}` is public and not in `openapi.yaml`. Its server, not the browser, signs the callback and sends it over HTTP. Its buttons always work, and `providerRef` is always `MOCK-<orderId>`, so duplicate and late callbacks can be tested by hand. The callback endpoint comes in #10, so until then the page shows HTTP 404.
+- The mock gateway is in `payment.mock`, only in profiles `local` and `demo` (`MockGatewayProfileTests` guards this). `prod` alone has no `PaymentGateway` bean, so the application does not start. The page `/mock-gateway/pay/{orderId}` is public and not in `openapi.yaml`. Its server, not the browser, signs the callback and sends it over HTTP. Its buttons always work, and `providerRef` is always `MOCK-<orderId>`, so duplicate and late callbacks can be tested by hand.
+
+**Payment callback behaviour**
+
+- `MockCallbackController` (in `payment.mock`, same profiles) checks the signature first, in constant time, then calls `PaymentCallbackService.handle`, which any gateway can use. With an invalid signature, the answer is the same whether the order exists or not, and the WARN log contains only the order id, because other fields are untrusted text. Before adding a second gateway, also check that the callback comes from the order's `provider`.
+- `handle` is one database transaction. Lock order: payment order, then the user's wallet. A repeated callback waits for the order lock, sees that the order is no longer `CREATED`, and gets 200. `SYSTEM_TOPUP` is never read, locked or updated: its id comes from the transaction. The ledger foreign key still takes a shared `FOR KEY SHARE` lock on its row, which top-ups can hold together.
+- New error codes: 400 `INVALID_SIGNATURE` and `AMOUNT_MISMATCH`, 404 `PAYMENT_ORDER_NOT_FOUND`. Nothing is saved in these cases.
+- An order past `expires_at` becomes `EXPIRED` and its transaction `FAILED` / `PAYMENT_EXPIRED`, even if the expiry job (week 10) has not run. If the wallet was locked after the order was created, BR-08 wins: the order is `PAID`, the transaction is `FAILED` / `WALLET_LOCKED`, and nothing is credited. If the payment succeeded, both cases log a WARN that asks for a manual refund. To find these payments: `PAID` orders with a `FAILED` transaction, and `EXPIRED` orders whose `raw_callback` has status `SUCCESS`.
+- `WalletService.creditIfActive` locks the wallet row and returns the new balance, or empty for a locked wallet. It does not throw in that case, because an exception would mark the caller's transaction as rollback-only. Do not load the same wallet earlier in the transaction: Hibernate could return that old copy. #13 must follow the same rule.
+- There is no lock timeout yet. #13 adds the 3-second timeout and 503 `SERVICE_BUSY` (ADR 0003); apply it to these two locks too.
+- `raw_callback` keeps the callback that decided the result, including its signature. Ignored callbacks do not overwrite it. `UNIQUE (provider_ref)` stops one payment from paying two orders; that returns 500 and rolls everything back.
 
 **Tests**
 
@@ -121,7 +128,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 101 tests passed locally with #9.
+- **Failing tests:** none known. All 118 tests passed locally with #10.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -137,8 +144,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #9 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/topup-callback`.
-2. Implement **#10**: the callback that credits the wallet, and the first caller of `LedgerService.record`. Read the acceptance criteria in the GitHub issue first. Check the signature with `MockGatewaySigner` (compare in constant time, `MessageDigest.isEqual`), and keep the endpoint in the `local` and `demo` profiles, because it belongs to the mock gateway.
-3. Then #11 (week 6).
+1. After the #10 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transaction-pin`.
+2. Implement **#11**: set and change the transaction PIN, including `GET /users/me`. Read the acceptance criteria in the GitHub issue first.
+3. Then #12 (recipient lookup) and #13 (transfers, which reuse the wallet row lock from #10).
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
