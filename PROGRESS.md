@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-01, with #7 (PR #28). Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-01, with #8 (PR #29). Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. Week 5 has started: #7 is done. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. Week 5 is in progress: #7 and #8 are done. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -27,7 +27,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 - [ ] Week 5 — Wallet and ledger
   - [x] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05) (PR #28)
-  - [ ] [#8] Ledger service: double-entry entries
+  - [x] [#8] Ledger service: double-entry entries (NFR-7) (PR #29)
   - [ ] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06)
   - [ ] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
 
@@ -90,6 +90,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `GET /wallets/me` takes the user id only from the token. A locked wallet stays visible (BR-08). A user without a wallet (an admin created by hand, or a local user registered before #7) gets 404 `WALLET_NOT_FOUND`; a GET never creates a wallet. There is no backfill migration because nothing is deployed yet.
 - `Wallet.version` is mapped with `@Version` for rare updates. Transfers (#13) still use pessimistic locks (ADR 0003).
 
+**Ledger behaviour**
+
+- The `ledger` module is in `com.khoaphamlee.wallet.ledger` and imports no other module. Callers use `LedgerService.record(transactionId, lines)` and never touch `LedgerEntry`. Like `createFor`, it uses `Propagation.MANDATORY`.
+- Build lines with `LedgerLine.forCustomer(walletId, amount, balanceAfter)` or `LedgerLine.forSystem(walletId, amount)` (null `balance_after`, ADR 0005), not with the record constructor. The ledger does not look up the wallet type, so the caller must pick the right method. The caller also computes `balanceAfter` while it holds the wallet lock, and only records transactions that are `SUCCESS`.
+- `record` checks what the schema cannot: at least two lines, and a zero sum using `Math.addExact`. Violations are bugs in our code, not client errors, so they throw `IllegalArgumentException` or `ArithmeticException` (500 and rollback), with no new `ErrorCode`. Zero amounts and repeated wallets are left to the database constraints.
+- Insert-only: `LedgerEntryRepository` extends Spring Data's empty `Repository` and declares only `saveAll`; `LedgerEntry` is `@Immutable`. `LedgerEntryRepositoryTests` guards both. Nothing in the database blocks UPDATE or DELETE yet (the optional `REVOKE` in `docs/database.md`).
+
 **Tests**
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
@@ -119,8 +126,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/ledger-service`.
-2. Implement **#8**: the ledger service with double-entry entries. Read the acceptance criteria in the GitHub issue first.
-3. Then #9 → #10 in order. #9 introduces the `PaymentGateway` interface and migration `V2`.
+1. Start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/topup-order`.
+2. Implement **#9**: create a top-up payment order with the mock gateway. It introduces the `PaymentGateway` interface and migration `V2`. Read the acceptance criteria in the GitHub issue first.
+3. Then #10, the first caller of `LedgerService.record`.
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

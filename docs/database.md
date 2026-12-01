@@ -103,9 +103,9 @@ Chỉ lưu giao dịch đã qua bước kiểm tra nghiệp vụ. Request bị t
 Ràng buộc bảng:
 
 - `UNIQUE (transaction_id, wallet_id)`: một giao dịch không ghi hai dòng cho cùng một ví.
-- Bảng chỉ INSERT. Ứng dụng không có code UPDATE hay DELETE bảng này. Muốn chắc hơn: tạo user database riêng cho ứng dụng và `REVOKE UPDATE, DELETE ON ledger_entries`.
+- Bảng chỉ INSERT. Ứng dụng không có code UPDATE hay DELETE bảng này: `LedgerEntryRepository` chỉ khai báo `saveAll` (không kế thừa `JpaRepository`), entity `LedgerEntry` gắn `@Immutable` của Hibernate. Muốn chắc hơn: tạo user database riêng cho ứng dụng và `REVOKE UPDATE, DELETE ON ledger_entries`.
 
-Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng của nó bằng 0. Suy ra tổng `amount` của cả bảng luôn bằng 0.
+Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng của nó bằng 0. Suy ra tổng `amount` của cả bảng luôn bằng 0. `CHECK` chỉ xét được từng dòng, nên `LedgerService.record` kiểm tra bất biến này (ít nhất 2 dòng, tổng bằng 0) trước khi ghi.
 
 ### payment_orders
 
