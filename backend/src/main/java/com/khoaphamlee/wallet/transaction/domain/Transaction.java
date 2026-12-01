@@ -1,0 +1,96 @@
+package com.khoaphamlee.wallet.transaction.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/**
+ * A top-up or a transfer, mapped to {@code transactions}. Columns used only by transfers or by
+ * completed transactions are mapped when a feature needs them.
+ */
+@Entity
+@Table(name = "transactions")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA; application code uses pendingTopup()
+public class Transaction {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "reference_code", nullable = false, length = 20)
+    private String referenceCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TransactionType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TransactionStatus status;
+
+    /** Whole dong (BR-01, ADR 0002). */
+    @Column(nullable = false)
+    private long amount;
+
+    @Column(name = "from_wallet_id", nullable = false)
+    private UUID fromWalletId;
+
+    @Column(name = "to_wallet_id", nullable = false)
+    private UUID toWalletId;
+
+    /** The user who made the request. Unique together with {@code idempotencyKey}. */
+    @Column(name = "created_by", nullable = false)
+    private UUID createdBy;
+
+    @Column(name = "idempotency_key", nullable = false)
+    private UUID idempotencyKey;
+
+    /** SHA-256 of the request, to detect the same key sent with different content. */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "request_hash", nullable = false, length = 64)
+    private String requestHash;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    /** A top-up waiting for the payment gateway. Money moves only when its callback succeeds. */
+    public static Transaction pendingTopup(
+            String referenceCode,
+            UUID systemWalletId,
+            UUID userWalletId,
+            long amount,
+            UUID createdBy,
+            UUID idempotencyKey,
+            String requestHash) {
+        Transaction transaction = new Transaction();
+        transaction.referenceCode = referenceCode;
+        transaction.type = TransactionType.TOPUP;
+        transaction.status = TransactionStatus.PENDING;
+        transaction.amount = amount;
+        transaction.fromWalletId = systemWalletId;
+        transaction.toWalletId = userWalletId;
+        transaction.createdBy = createdBy;
+        transaction.idempotencyKey = idempotencyKey;
+        transaction.requestHash = requestHash;
+        return transaction;
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
+    }
+}

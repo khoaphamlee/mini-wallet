@@ -49,6 +49,10 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error")
                         .permitAll()
+                        // Payment page of the mock gateway, opened by a browser without a token. The
+                        // controller only exists in the local and demo profiles.
+                        .requestMatchers("/mock-gateway/pay/**")
+                        .permitAll()
                         .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
                         .anyRequest()

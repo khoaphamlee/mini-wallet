@@ -3,6 +3,7 @@ package com.khoaphamlee.wallet.wallet.application;
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
+import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
 import com.khoaphamlee.wallet.wallet.infra.WalletRepository;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** Creates and reads customer wallets. */
 @Service
 public class WalletService {
+
+    private static final String SYSTEM_TOPUP = "SYSTEM_TOPUP";
 
     private final WalletRepository wallets;
 
@@ -42,5 +45,28 @@ public class WalletService {
     @Transactional(readOnly = true)
     public Wallet getByUserId(UUID userId) {
         return wallets.findByUserId(userId).orElseThrow(() -> new BusinessException(ErrorCode.WALLET_NOT_FOUND));
+    }
+
+    /**
+     * Returns the id of the user's wallet if it can receive or send money. It takes no lock, so code
+     * that changes a balance must check the status again after it locks the wallet.
+     *
+     * @throws BusinessException {@code WALLET_NOT_FOUND}, or {@code WALLET_LOCKED} (BR-08)
+     */
+    @Transactional(readOnly = true)
+    public UUID getActiveWalletId(UUID userId) {
+        Wallet wallet = getByUserId(userId);
+        if (wallet.getStatus() == WalletStatus.LOCKED) {
+            throw new BusinessException(ErrorCode.WALLET_LOCKED);
+        }
+        return wallet.getId();
+    }
+
+    /** The system wallet that funds top-ups. Only its id is needed: its row is never locked (ADR 0005). */
+    @Transactional(readOnly = true)
+    public UUID getSystemTopupWalletId() {
+        return wallets.findByCode(SYSTEM_TOPUP)
+                .map(Wallet::getId)
+                .orElseThrow(() -> new IllegalStateException("Migration V1 must create the SYSTEM_TOPUP wallet"));
     }
 }

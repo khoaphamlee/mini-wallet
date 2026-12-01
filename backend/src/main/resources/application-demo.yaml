@@ -1,0 +1,8 @@
+# Added on top of prod (SPRING_PROFILES_ACTIVE=prod,demo) to enable the mock payment gateway.
+# Never enable it where the money is real: anyone can "pay" for free.
+app:
+  payment:
+    mock-gateway:
+      # Public URL of this application, without a trailing slash, e.g. https://wallet.example.com
+      base-url: ${MOCK_GATEWAY_BASE_URL}
+      secret: ${MOCK_GATEWAY_SECRET}

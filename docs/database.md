@@ -68,7 +68,7 @@ Ràng buộc bảng:
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | id | UUID | PK | |
-| reference_code | VARCHAR(20) | NOT NULL, UNIQUE | Mã dễ đọc cho người dùng, ví dụ `TX2611090001A3F` |
+| reference_code | VARCHAR(20) | NOT NULL, UNIQUE | Mã dễ đọc cho người dùng, ví dụ `TX2611097K3M9QX2AB`: `TX`, ngày giờ Việt Nam (`yyMMdd`), 10 ký tự ngẫu nhiên |
 | type | VARCHAR(20) | NOT NULL, CHECK IN (`TOPUP`, `TRANSFER`) | |
 | status | VARCHAR(20) | NOT NULL, CHECK IN (`PENDING`, `SUCCESS`, `FAILED`) | |
 | amount | BIGINT | NOT NULL, CHECK (amount > 0) | |
@@ -115,7 +115,7 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | transaction_id | UUID | NOT NULL, UNIQUE, FK → transactions.id | |
 | provider | VARCHAR(20) | NOT NULL, CHECK IN (`MOCK`, `VNPAY`, `MOMO`) | MVP chỉ dùng `MOCK` |
 | provider_ref | VARCHAR(64) | NULL, UNIQUE | Mã giao dịch phía cổng thanh toán, có khi callback về |
-| amount | BIGINT | NOT NULL | Đối chiếu với số tiền trong callback |
+| amount | BIGINT | NOT NULL, CHECK (amount > 0) | Đối chiếu với số tiền trong callback |
 | status | VARCHAR(20) | NOT NULL, CHECK IN (`CREATED`, `PAID`, `FAILED`, `EXPIRED`) | |
 | payment_url | VARCHAR(500) | NOT NULL | |
 | raw_callback | JSONB | NULL | Lưu nguyên callback cuối cùng để tra soát |

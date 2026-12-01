@@ -3,6 +3,10 @@ spring:
     name: mini-wallet
   profiles:
     default: local
+  jackson:
+    deserialization:
+      # Money is a whole number of dong. By default Jackson silently reads 10000.5 as 10000.
+      accept-float-as-int: false
   jpa:
     open-in-view: false
     hibernate:

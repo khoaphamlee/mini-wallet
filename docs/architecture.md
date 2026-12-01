@@ -49,6 +49,7 @@ flowchart TB
 | `wallet` | Tạo ví, đọc số dư, khóa/mở ví, khóa dòng ví khi chuyển tiền | `auth` (tạo ví khi đăng ký), `transfer`, `payment` |
 | `transfer` | Chuyển tiền: kiểm tra nghiệp vụ, hạn mức, điều phối transaction | Controller |
 | `payment` | Lệnh nạp tiền, gọi cổng thanh toán, xử lý callback, hết hạn lệnh treo | Controller, job |
+| `transaction` | Sở hữu bảng `transactions`: tạo giao dịch, tìm theo idempotency key | `transfer`, `payment` |
 | `ledger` | Ghi dòng sổ cái, đối soát | `transfer`, `payment`, job |
 | `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
@@ -56,7 +57,7 @@ flowchart TB
 Quy tắc phụ thuộc:
 
 1. Module chỉ gọi module khác qua service công khai trong package `api` hoặc `application` của nó, không đụng repository hay entity của module khác.
-2. Không có phụ thuộc vòng. `wallet` và `ledger` không biết gì về `transfer` hay `payment`.
+2. Không có phụ thuộc vòng. `wallet`, `transaction` và `ledger` không biết gì về `transfer` hay `payment`.
 3. Kiểm tra quy tắc 1 và 2 bằng test ArchUnit hoặc Spring Modulith (`ApplicationModules.verify()`) chạy trong CI.
 
 Cấu trúc package mỗi module:
@@ -66,7 +67,7 @@ com.khoaphamlee.wallet.transfer
   api/            TransferController, TransferRequest, TransactionResponse
   application/    TransferService (điều phối, @Transactional)
   domain/         TransferPolicy (quy tắc hạn mức, số tiền), các exception nghiệp vụ
-  infra/          TransactionRepository, truy vấn đặc thù
+  infra/          repository, truy vấn đặc thù
 ```
 
 ## 3. Luồng chuyển tiền
@@ -141,6 +142,7 @@ sequenceDiagram
     P-->>G: 200 OK
 ```
 
+- `paymentUrl` được tạo **trước** khi mở DB transaction, vì cổng thanh toán thật có thể cần gọi qua mạng. DB transaction chỉ bao hai lệnh INSERT.
 - Callback có thể đến nhiều lần hoặc đến muộn. Khóa dòng `payment_orders` rồi kiểm tra trạng thái giúp chỉ cộng tiền đúng một lần.
 - Luôn trả 200 cho callback hợp lệ, kể cả khi bỏ qua, để cổng thanh toán không gửi lại mãi.
 - Ví hệ thống `SYSTEM_TOPUP` chỉ được ghi dòng ledger, không bị khóa (ADR 0005).
@@ -149,8 +151,9 @@ sequenceDiagram
 **Cổng thanh toán giả lập (MOCK)** là một controller trong chính ứng dụng, chỉ bật ở profile `local` và `demo`:
 
 - `GET /mock-gateway/pay/{orderId}` hiện trang có nút "Thanh toán thành công" và "Thất bại".
-- Bấm nút thì gọi callback với chữ ký `HMAC-SHA256(secret, orderId|providerRef|amount|status)`, giống cách VNPay và MoMo ký.
-- Nhờ dùng cùng giao thức, sau này thay bằng sandbox thật chỉ cần viết thêm một `PaymentGatewayClient`.
+- Bấm nút thì server của trang (không phải trình duyệt) gọi callback qua HTTP với chữ ký `HMAC-SHA256(secret, orderId|providerRef|amount|status)`, giống cách VNPay và MoMo ký.
+- Nhờ dùng cùng giao thức, sau này thay bằng sandbox thật chỉ cần viết thêm một class implement `PaymentGateway`.
+- Toàn bộ code nằm trong package `payment.mock`. Nếu chạy `prod` mà không có `demo` (và chưa có cổng thật), ứng dụng không có bean `PaymentGateway` nên không khởi động.
 
 ## 5. Idempotency
 
@@ -249,7 +252,7 @@ Trên VPS, `docker-compose.yml` gồm: `caddy`, `backend`, `frontend` (Nginx ph�
 | --- | --- | --- |
 | Máy local | `local` | docker-compose chỉ chạy hạ tầng, backend chạy trong IDE. Bật cổng thanh toán giả lập, Mailpit |
 | CI | `test` | Testcontainers dựng PostgreSQL, Redis, RabbitMQ |
-| VPS | `prod` | Secrets qua biến môi trường. Cổng giả lập bật bằng profile `demo` để người xem thử được |
+| VPS | `prod` | Secrets qua biến môi trường. Cổng giả lập bật bằng profile `demo` (`prod,demo`) để người xem thử được, cần thêm biến `MOCK_GATEWAY_BASE_URL` và `MOCK_GATEWAY_SECRET` |
 
 ## 11. Đáp ứng yêu cầu phi chức năng
 

@@ -90,7 +90,7 @@ Base path `/api/v1`. JSON in and out. Amounts are integers in VND. Timestamps ar
 | `GET /users/me` | Bearer | 200 `UserResponse` | 401 |
 | `PUT /users/me/pin` | Bearer | 204 | 400, 403 `INVALID_PIN` / `PIN_LOCKED` |
 | `GET /wallets/me` | Bearer | 200 `WalletResponse` | 401, 404 `WALLET_NOT_FOUND` |
-| `POST /topups` | Bearer + `Idempotency-Key` | 201 `TopupResponse` with `paymentUrl` | 400, 409 `DUPLICATE_REQUEST`, 422 `AMOUNT_OUT_OF_RANGE` / `IDEMPOTENCY_KEY_REUSED` |
+| `POST /topups` | Bearer + `Idempotency-Key` | 201 `TopupResponse` with `paymentUrl` | 400, 403 `WALLET_LOCKED`, 404 `WALLET_NOT_FOUND`, 409 `DUPLICATE_REQUEST`, 422 `AMOUNT_OUT_OF_RANGE` / `IDEMPOTENCY_KEY_REUSED` |
 | `POST /payments/mock-gateway/callback` | Public, HMAC signature | 200 `CallbackAck` | 400 invalid signature or amount mismatch |
 | `GET /recipients/lookup?phone=` | Bearer | 200 phone and masked name | 404 `RECIPIENT_NOT_FOUND` |
 | `POST /transfers` | Bearer + `Idempotency-Key` | 201 `TransactionResponse` | 403 PIN or `WALLET_LOCKED`, 409, 422 `INSUFFICIENT_BALANCE` / `DAILY_LIMIT_EXCEEDED` / `SELF_TRANSFER_NOT_ALLOWED`, 429, 503 `SERVICE_BUSY` |
@@ -118,7 +118,7 @@ PostgreSQL. The schema changes only through Flyway migrations; Hibernate runs wi
 
 A **modular monolith** (ADR 0001): one Spring Boot application, one PostgreSQL, Redis for idempotency and rate limiting, RabbitMQ for events.
 
-Modules: `auth`, `wallet`, `transfer`, `payment`, `ledger`, `notification`, `common`. Inside each module:
+Modules: `auth`, `wallet`, `transaction`, `transfer`, `payment`, `ledger`, `notification`, `common`. Inside each module:
 
 ```
 <module>/api           controllers, request and response DTOs
@@ -127,7 +127,7 @@ Modules: `auth`, `wallet`, `transfer`, `payment`, `ledger`, `notification`, `com
 <module>/infra         repositories and other technical adapters
 ```
 
-Rules: a module calls another only through its public services, never its repositories or entities; no dependency cycles (`wallet` and `ledger` know nothing about `transfer` or `payment`).
+Rules: a module calls another only through its public services, never its repositories or entities; no dependency cycles (`wallet`, `transaction` and `ledger` know nothing about `transfer` or `payment`).
 
 ### Transfer
 
@@ -197,6 +197,7 @@ Java 21, Spring Boot 4.1, Spring Security (OAuth2 Resource Server), Spring Data 
 | Local | `local` (default) | `docker-compose.yml` runs PostgreSQL (port 5433) and Redis; backend runs from the IDE or `mvnw spring-boot:run` |
 | Tests and CI | `local` (default) | Testcontainers starts its own PostgreSQL and Redis and overrides the connection settings |
 | Production | `prod` | Secrets from environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS` |
+| Demo | `prod,demo` | Adds the mock payment gateway: `MOCK_GATEWAY_BASE_URL`, `MOCK_GATEWAY_SECRET` (at least 32 bytes) |
 
 ## 11. Definition of done (per issue)
 
