@@ -87,6 +87,18 @@ public class Wallet {
         return wallet;
     }
 
+    /**
+     * Adds money. Call it only while holding the row lock, or two credits could overwrite each other.
+     *
+     * @throws ArithmeticException if the balance does not fit in a {@code long}
+     */
+    public void credit(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Credit amount must be positive, got " + amount);
+        }
+        balance = Math.addExact(balance, amount);
+    }
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();

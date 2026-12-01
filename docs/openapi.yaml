@@ -219,6 +219,9 @@ paths:
       description: |
         Verified by `signature = hex(HMAC-SHA256(secret, orderId|providerRef|amount|status))`.
         Safe to call more than once: a callback for an order that is no longer CREATED is acknowledged and ignored.
+        A callback that arrives after `expiresAt`, or a successful payment for a wallet that is now locked,
+        is also acknowledged. The transaction becomes FAILED and the balance does not change.
+        Only available in the `local` and `demo` profiles.
       operationId: handleMockGatewayCallback
       security: []
       requestBody:
@@ -235,7 +238,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/CallbackAck'
         '400':
-          description: Invalid signature or amount mismatch
+          description: INVALID_SIGNATURE, AMOUNT_MISMATCH or VALIDATION_ERROR
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: PAYMENT_ORDER_NOT_FOUND (only after the signature was accepted)
           content:
             application/problem+json:
               schema:

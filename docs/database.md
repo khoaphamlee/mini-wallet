@@ -78,7 +78,7 @@ Ràng buộc bảng:
 | idempotency_key | UUID | NOT NULL | |
 | request_hash | CHAR(64) | NOT NULL | SHA-256 của nội dung request, để phát hiện dùng lại key với nội dung khác |
 | note | VARCHAR(100) | NULL | |
-| failure_reason | VARCHAR(50) | NULL | Mã lỗi khi `FAILED` |
+| failure_reason | VARCHAR(50) | NULL | Lý do khi `FAILED`: `PAYMENT_FAILED`, `PAYMENT_EXPIRED`, `WALLET_LOCKED` |
 | created_at | TIMESTAMPTZ | NOT NULL | |
 | completed_at | TIMESTAMPTZ | NULL | Thời điểm sang `SUCCESS` hoặc `FAILED` |
 
@@ -118,7 +118,7 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | amount | BIGINT | NOT NULL, CHECK (amount > 0) | Đối chiếu với số tiền trong callback |
 | status | VARCHAR(20) | NOT NULL, CHECK IN (`CREATED`, `PAID`, `FAILED`, `EXPIRED`) | |
 | payment_url | VARCHAR(500) | NOT NULL | |
-| raw_callback | JSONB | NULL | Lưu nguyên callback cuối cùng để tra soát |
+| raw_callback | JSONB | NULL | Callback đã quyết định kết quả của đơn (gồm cả chữ ký), để tra soát. Callback bị bỏ qua không ghi đè |
 | expires_at | TIMESTAMPTZ | NOT NULL | created_at + 15 phút (BR-09) |
 | created_at | TIMESTAMPTZ | NOT NULL | |
 | updated_at | TIMESTAMPTZ | NOT NULL | |
@@ -180,7 +180,7 @@ Các cột `UNIQUE` đã tự có index. Lịch sử giao dịch của một ví
 ## Ghi chú thiết kế
 
 1. **Hai ràng buộc chống sai số dư ở database.** Ứng dụng đã khóa và kiểm tra số dư, nhưng `CHECK (balance >= 0)` vẫn chặn được lỗi code nếu có. Cái gì database tự đảm bảo được thì để database đảm bảo.
-2. **Ví hệ thống không bị khóa khi nạp tiền.** Nếu mỗi lệnh nạp đều khóa dòng `SYSTEM_TOPUP`, mọi lệnh nạp phải xếp hàng qua một dòng duy nhất. Vì vậy ví hệ thống chỉ được ghi dòng ledger, cột `balance` của nó không cập nhật theo thời gian thực mà do job đối soát tính lại (ADR 0005).
+2. **Ví hệ thống không bị khóa độc quyền khi nạp tiền.** Nếu mỗi lệnh nạp đều khóa dòng `SYSTEM_TOPUP`, mọi lệnh nạp phải xếp hàng qua một dòng duy nhất. Vì vậy ví hệ thống chỉ được ghi dòng ledger, cột `balance` của nó không cập nhật theo thời gian thực mà do job đối soát tính lại (ADR 0005). Khóa ngoại của `ledger_entries` vẫn lấy khóa chia sẻ `FOR KEY SHARE` trên dòng này, nhưng các lệnh nạp giữ được khóa đó cùng lúc nên không chờ nhau.
 3. **Không xóa cứng dữ liệu tiền.** Không có `ON DELETE CASCADE` trên các khóa ngoại liên quan đến giao dịch và sổ cái.
 4. **Thời điểm tính hạn mức ngày.** Ngày được tính theo giờ Việt Nam: khoảng `[00:00, 24:00) Asia/Ho_Chi_Minh` đổi sang UTC trước khi truy vấn.
 

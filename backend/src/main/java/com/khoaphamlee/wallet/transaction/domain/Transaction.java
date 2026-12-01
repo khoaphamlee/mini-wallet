@@ -18,8 +18,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * A top-up or a transfer, mapped to {@code transactions}. Columns used only by transfers or by
- * completed transactions are mapped when a feature needs them.
+ * A top-up or a transfer, mapped to {@code transactions}. {@code note} is used only by transfers and
+ * will be mapped with them.
  */
 @Entity
 @Table(name = "transactions")
@@ -64,8 +64,17 @@ public class Transaction {
     @Column(name = "request_hash", nullable = false, length = 64)
     private String requestHash;
 
+    /** Null unless {@code FAILED}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "failure_reason", length = 50)
+    private FailureReason failureReason;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    /** When the transaction became {@code SUCCESS} or {@code FAILED}; null while {@code PENDING}. */
+    @Column(name = "completed_at")
+    private Instant completedAt;
 
     /** A top-up waiting for the payment gateway. Money moves only when its callback succeeds. */
     public static Transaction pendingTopup(
@@ -87,6 +96,26 @@ public class Transaction {
         transaction.idempotencyKey = idempotencyKey;
         transaction.requestHash = requestHash;
         return transaction;
+    }
+
+    public void succeed(Instant now) {
+        requirePending();
+        status = TransactionStatus.SUCCESS;
+        completedAt = now;
+    }
+
+    public void fail(FailureReason reason, Instant now) {
+        requirePending();
+        status = TransactionStatus.FAILED;
+        failureReason = reason;
+        completedAt = now;
+    }
+
+    /** A completed transaction never changes again (BR-07). Reaching this is a bug, not a client error. */
+    private void requirePending() {
+        if (status != TransactionStatus.PENDING) {
+            throw new IllegalStateException("Transaction " + id + " is already " + status);
+        }
     }
 
     @PrePersist

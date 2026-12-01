@@ -5,6 +5,7 @@ import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
 import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
 import com.khoaphamlee.wallet.wallet.infra.WalletRepository;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -68,5 +69,26 @@ public class WalletService {
         return wallets.findByCode(SYSTEM_TOPUP)
                 .map(Wallet::getId)
                 .orElseThrow(() -> new IllegalStateException("Migration V1 must create the SYSTEM_TOPUP wallet"));
+    }
+
+    /**
+     * Locks the wallet row and adds money, inside the caller's transaction. The lock is held until that
+     * transaction ends, so the returned balance stays correct for the ledger.
+     *
+     * <p>A locked wallet cannot receive money (BR-08). That case returns an empty result instead of
+     * throwing: an exception would mark the caller's transaction as rollback-only, and the caller could
+     * not save that the top-up failed.
+     *
+     * @return the balance after the credit, or empty if the wallet is {@code LOCKED}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public OptionalLong creditIfActive(UUID walletId, long amount) {
+        Wallet wallet = wallets.findByIdForUpdate(walletId)
+                .orElseThrow(() -> new IllegalStateException("Wallet " + walletId + " does not exist"));
+        if (wallet.getStatus() == WalletStatus.LOCKED) {
+            return OptionalLong.empty();
+        }
+        wallet.credit(amount);
+        return OptionalLong.of(wallet.getBalance());
     }
 }

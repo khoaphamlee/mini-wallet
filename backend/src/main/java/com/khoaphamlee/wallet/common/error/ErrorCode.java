@@ -13,6 +13,8 @@ public enum ErrorCode {
     // 400 Bad Request
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "Validation failed"),
     IDEMPOTENCY_KEY_REQUIRED(HttpStatus.BAD_REQUEST, "Idempotency-Key header is required"),
+    INVALID_SIGNATURE(HttpStatus.BAD_REQUEST, "Invalid callback signature"),
+    AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "Amount does not match the payment order"),
 
     // 401 Unauthorized
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid email or password"),
@@ -29,6 +31,7 @@ public enum ErrorCode {
     RECIPIENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Recipient not found"),
     TRANSACTION_NOT_FOUND(HttpStatus.NOT_FOUND, "Transaction not found"),
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "Wallet not found"),
+    PAYMENT_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "Payment order not found"),
 
     // 409 Conflict
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "Email is already registered"),

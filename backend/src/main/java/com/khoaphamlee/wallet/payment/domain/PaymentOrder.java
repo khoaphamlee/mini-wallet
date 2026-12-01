@@ -14,6 +14,8 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -42,6 +44,10 @@ public class PaymentOrder implements Persistable<UUID> {
     @Column(nullable = false, length = 20)
     private PaymentProvider provider;
 
+    /** The gateway's own id for the payment, null until its callback. Unique: one payment, one order. */
+    @Column(name = "provider_ref", length = 64)
+    private String providerRef;
+
     /** Whole dong. The callback must report exactly this amount. */
     @Column(nullable = false)
     private long amount;
@@ -52,6 +58,11 @@ public class PaymentOrder implements Persistable<UUID> {
 
     @Column(name = "payment_url", nullable = false, length = 500)
     private String paymentUrl;
+
+    /** The callback that decided the result, as JSON. Ignored callbacks do not overwrite it. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "raw_callback")
+    private String rawCallback;
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
@@ -73,6 +84,37 @@ public class PaymentOrder implements Persistable<UUID> {
         order.paymentUrl = paymentUrl;
         order.expiresAt = expiresAt;
         return order;
+    }
+
+    /** Only an open order can still be paid, fail or expire. */
+    public boolean isOpen() {
+        return status == PaymentOrderStatus.CREATED;
+    }
+
+    public boolean isExpiredAt(Instant now) {
+        return !now.isBefore(expiresAt);
+    }
+
+    public void markPaid(String providerRef, String rawCallback) {
+        close(PaymentOrderStatus.PAID, providerRef, rawCallback);
+    }
+
+    public void markFailed(String providerRef, String rawCallback) {
+        close(PaymentOrderStatus.FAILED, providerRef, rawCallback);
+    }
+
+    /** For a callback that arrives after {@code expiresAt}. */
+    public void markExpired(String providerRef, String rawCallback) {
+        close(PaymentOrderStatus.EXPIRED, providerRef, rawCallback);
+    }
+
+    private void close(PaymentOrderStatus newStatus, String providerRef, String rawCallback) {
+        if (!isOpen()) {
+            throw new IllegalStateException("Payment order " + id + " is already " + status);
+        }
+        this.status = newStatus;
+        this.providerRef = providerRef;
+        this.rawCallback = rawCallback;
     }
 
     /** {@code createdAt} is set just before the INSERT, so it is null only for an unsaved order. */
