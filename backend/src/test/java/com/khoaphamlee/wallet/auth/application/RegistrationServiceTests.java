@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -25,12 +26,16 @@ class RegistrationServiceTests {
     @Autowired
     private RegistrationService registrationService;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     /**
      * Two registrations with the same email start at the same moment. Both may pass the
-     * {@code existsByEmail} check; the UNIQUE constraint must still let exactly one through.
+     * {@code existsByEmail} check; the UNIQUE constraint must still let exactly one through, with
+     * exactly one wallet.
      */
     @Test
-    void concurrentRegistrationsWithSameEmailCreateOnlyOneUser() throws Exception {
+    void concurrentRegistrationsWithSameEmailCreateOnlyOneUserAndWallet() throws Exception {
         String email = "race-" + UUID.randomUUID() + "@example.com";
         CountDownLatch startTogether = new CountDownLatch(1);
         List<Future<?>> results = new ArrayList<>();
@@ -60,6 +65,12 @@ class RegistrationServiceTests {
             }
             assertThat(created).isEqualTo(1);
             assertThat(rejected).isEqualTo(1);
+
+            Integer wallets = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM wallets w JOIN users u ON u.id = w.user_id WHERE u.email = ?",
+                    Integer.class,
+                    email);
+            assertThat(wallets).isEqualTo(1);
         }
     }
 }

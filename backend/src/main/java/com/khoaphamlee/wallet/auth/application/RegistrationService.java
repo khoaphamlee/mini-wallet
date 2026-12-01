@@ -5,26 +5,30 @@ import com.khoaphamlee.wallet.auth.domain.User;
 import com.khoaphamlee.wallet.auth.infra.UserRepository;
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
+import com.khoaphamlee.wallet.wallet.application.WalletService;
 import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Creates customer accounts (US-01). The wallet for the new user is added in issue #7. */
+/** Creates customer accounts, each with an empty wallet (US-01). */
 @Service
 public class RegistrationService {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final WalletService walletService;
 
-    public RegistrationService(UserRepository users, PasswordEncoder passwordEncoder) {
+    public RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, WalletService walletService) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.walletService = walletService;
     }
 
     /**
-     * Registers a new customer.
+     * Registers a new customer and creates their wallet in the same transaction: if either fails,
+     * neither is saved.
      *
      * @throws BusinessException {@code EMAIL_ALREADY_EXISTS} or {@code PHONE_ALREADY_EXISTS}
      */
@@ -41,8 +45,14 @@ public class RegistrationService {
             throw new BusinessException(ErrorCode.PHONE_ALREADY_EXISTS);
         }
 
-        User user =
-                User.register(normalizedEmail, normalizedPhone, fullName.strip(), passwordEncoder.encode(rawPassword));
+        User user = saveUser(
+                User.register(normalizedEmail, normalizedPhone, fullName.strip(), passwordEncoder.encode(rawPassword)));
+        walletService.createFor(user.getId());
+        return user;
+    }
+
+    /** Only the user INSERT is inside the try block: a wallet error must not look like a duplicate user. */
+    private User saveUser(User user) {
         try {
             // saveAndFlush sends the INSERT now, so a duplicate fails here and not at commit time.
             return users.saveAndFlush(user);

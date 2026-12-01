@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-01, `main` at `e91bde8` (PR #26). Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-01, with #7 (PR #28). Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. The user is taking a few days to review before week 5. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. Week 5 has started: #7 is done. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -25,15 +25,14 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 ### In progress
 
-- Nothing. Next up is week 5.
-
-### Not started
-
 - [ ] Week 5 — Wallet and ledger
-  - [ ] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05)
+  - [x] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05) (PR #28)
   - [ ] [#8] Ledger service: double-entry entries
   - [ ] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06)
   - [ ] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
+
+### Not started
+
 - [ ] Week 6 — Transfer
   - [ ] [#11] Set and change transaction PIN (US-04), including `GET /users/me`
   - [ ] [#12] Recipient lookup by phone (US-07)
@@ -84,6 +83,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Login: unknown email, wrong password and disabled account all return 401 `INVALID_CREDENTIALS` with an identical body; unknown emails still run a dummy BCrypt check to equalise timing.
 - Refresh token: 32 random bytes from `SecureRandom`, Base64url; only the SHA-256 hex hash is stored. Refresh revokes the old token with a conditional `UPDATE ... WHERE revoked_at IS NULL` (only one concurrent request wins). Reusing a revoked token revokes all the user's tokens (`@Transactional(noRollbackFor = BusinessException.class)` keeps that revocation). Disabled users get `INVALID_TOKEN`. Logout needs an access token, ignores unknown or foreign tokens and always returns 204.
 
+**Wallet behaviour**
+
+- The `wallet` module is in `com.khoaphamlee.wallet.wallet`. `auth` calls `WalletService`; `wallet` never imports `auth`.
+- `RegistrationService.register` saves the user, then calls `WalletService.createFor(userId)` in the same transaction. `createFor` uses `Propagation.MANDATORY`, so it fails outside a transaction, and returns nothing, so `auth` does not touch the `Wallet` entity. The call is outside the duplicate-user `catch` block.
+- `GET /wallets/me` takes the user id only from the token. A locked wallet stays visible (BR-08). A user without a wallet (an admin created by hand, or a local user registered before #7) gets 404 `WALLET_NOT_FOUND`; a GET never creates a wallet. There is no backfill migration because nothing is deployed yet.
+- `Wallet.version` is mapped with `@Version` for rare updates. Transfers (#13) still use pessimistic locks (ADR 0003).
+
 **Tests**
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
@@ -113,8 +119,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/wallet-on-registration`.
-2. Implement **#7**: a `wallet` module (`api`, `application`, `domain`, `infra`) with a `Wallet` entity mapped to `wallets` (`CHAR(3)` currency needs `@JdbcTypeCode(SqlTypes.CHAR)`); create the wallet with balance 0 in the same transaction as registration (call a public `wallet` service from `RegistrationService`, keeping module rules); `GET /api/v1/wallets/me` returning `WalletResponse` (id, balance, currency, status, updatedAt) for the current user only; tests including "a user cannot read another user's wallet".
-3. Then #8 → #9 → #10 in order. #9 introduces the `PaymentGateway` interface and migration `V2`.
+1. Start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/ledger-service`.
+2. Implement **#8**: the ledger service with double-entry entries. Read the acceptance criteria in the GitHub issue first.
+3. Then #9 → #10 in order. #9 introduces the `PaymentGateway` interface and migration `V2`.
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

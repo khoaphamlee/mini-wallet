@@ -89,7 +89,7 @@ Base path `/api/v1`. JSON in and out. Amounts are integers in VND. Timestamps ar
 | `POST /auth/logout` | Bearer | 204 | 401 |
 | `GET /users/me` | Bearer | 200 `UserResponse` | 401 |
 | `PUT /users/me/pin` | Bearer | 204 | 400, 403 `INVALID_PIN` / `PIN_LOCKED` |
-| `GET /wallets/me` | Bearer | 200 `WalletResponse` | 401 |
+| `GET /wallets/me` | Bearer | 200 `WalletResponse` | 401, 404 `WALLET_NOT_FOUND` |
 | `POST /topups` | Bearer + `Idempotency-Key` | 201 `TopupResponse` with `paymentUrl` | 400, 409 `DUPLICATE_REQUEST`, 422 `AMOUNT_OUT_OF_RANGE` / `IDEMPOTENCY_KEY_REUSED` |
 | `POST /payments/mock-gateway/callback` | Public, HMAC signature | 200 `CallbackAck` | 400 invalid signature or amount mismatch |
 | `GET /recipients/lookup?phone=` | Bearer | 200 phone and masked name | 404 `RECIPIENT_NOT_FOUND` |

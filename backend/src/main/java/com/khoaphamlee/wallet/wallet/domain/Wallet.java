@@ -1,0 +1,100 @@
+package com.khoaphamlee.wallet.wallet.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/** A wallet, mapped to the {@code wallets} table created by migration V1. */
+@Entity
+@Table(name = "wallets")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA; application code uses openFor()
+public class Wallet {
+
+    private static final String VND = "VND";
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    /** Plain id, so this module does not depend on {@code auth}. Null for system wallets. */
+    @Column(name = "user_id")
+    private UUID userId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private WalletType type;
+
+    /** Only system wallets have a code, for example {@code SYSTEM_TOPUP}. */
+    @Column(length = 30)
+    private String code;
+
+    /** {@code CHAR(3)} in the schema, so tell Hibernate it is a fixed-length CHAR, not VARCHAR. */
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(nullable = false, length = 3)
+    private String currency;
+
+    /** Whole dong, never a floating point type (BR-01, ADR 0002). */
+    @Column(nullable = false)
+    private long balance;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private WalletStatus status;
+
+    /**
+     * Optimistic locking for rare updates, such as an admin locking the wallet. Transfers will use
+     * pessimistic row locks instead (ADR 0003).
+     */
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    /**
+     * A new, empty customer wallet.
+     *
+     * <p>Required values are set here because Hibernate lists every mapped column in its INSERT, so
+     * the column defaults in the schema are not used.
+     */
+    public static Wallet openFor(UUID userId) {
+        Wallet wallet = new Wallet();
+        wallet.userId = userId;
+        wallet.type = WalletType.USER;
+        wallet.currency = VND;
+        wallet.balance = 0;
+        wallet.status = WalletStatus.ACTIVE;
+        return wallet;
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+}
