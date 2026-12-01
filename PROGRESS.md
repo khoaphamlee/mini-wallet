@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-01, with #8 (PR #29). Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-01, with #9. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. Week 5 is in progress: #7 and #8 are done. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. Week 5 is in progress: #7, #8 and #9 are done. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -28,7 +28,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 - [ ] Week 5 — Wallet and ledger
   - [x] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05) (PR #28)
   - [x] [#8] Ledger service: double-entry entries (NFR-7) (PR #29)
-  - [ ] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06)
+  - [x] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06)
   - [ ] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
 
 ### Not started
@@ -60,14 +60,14 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - Java 21, Spring Boot 4.1.2, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
 - Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
-- Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `payment_orders` comes in `V2` (#9); `outbox_events` and `audit_logs` later. Never edit a migration that has run.
+- Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9); `outbox_events` and `audit_logs` later. Never edit a migration that has run.
 - Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
 - The JVM runs in **UTC**: `TimeZone.setDefault` in `WalletApplication.main` and `-Duser.timezone=UTC` in the Surefire `argLine`. Reason: Windows reports `Asia/Saigon`, which PostgreSQL 17 rejects. When JaCoCo is added, the `argLine` must become `@{argLine} -Duser.timezone=UTC`.
 - Profiles: `local` is the default (also used by tests and CI); `prod` reads secrets from environment variables (see SPEC.md §10). The local JWT secret in `application-local.yaml` is for development and tests only.
 
 **Code conventions**
 
-- No `Service` interface plus `ServiceImpl`. Add an interface only when there are two or more implementations (for example `PaymentGateway` in #9) or a module boundary needs one.
+- No `Service` interface plus `ServiceImpl`. Add an interface only when there are two or more implementations (for example `PaymentGateway`: the mock now, a real gateway later) or a module boundary needs one.
 - Entities: Lombok `@Getter` and `@NoArgsConstructor(access = PROTECTED)`; no `@Data`, no setters; state changes through methods with a business meaning (`User.register`, later `changePin`). IDs use `GenerationType.UUID`. `created_at`/`updated_at` set in `@PrePersist`/`@PreUpdate`.
 - `CHAR(n)` columns need `@JdbcTypeCode(SqlTypes.CHAR)` or schema validation fails. `SMALLINT` maps to `short`.
 - Reference other aggregates by id (`RefreshToken.userId`), not `@ManyToOne`, unless navigation is really needed.
@@ -97,6 +97,17 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `record` checks what the schema cannot: at least two lines, and a zero sum using `Math.addExact`. Violations are bugs in our code, not client errors, so they throw `IllegalArgumentException` or `ArithmeticException` (500 and rollback), with no new `ErrorCode`. Zero amounts and repeated wallets are left to the database constraints.
 - Insert-only: `LedgerEntryRepository` extends Spring Data's empty `Repository` and declares only `saveAll`; `LedgerEntry` is `@Immutable`. `LedgerEntryRepositoryTests` guards both. Nothing in the database blocks UPDATE or DELETE yet (the optional `REVOKE` in `docs/database.md`).
 
+**Transaction and top-up behaviour**
+
+- The `transaction` module (`com.khoaphamlee.wallet.transaction`) owns the `transactions` table, because both `payment` and `transfer` write to it. It imports only `common`. Callers get a `TransactionSummary`, never the `Transaction` entity. `TransactionService.createPendingTopup` uses `Propagation.MANDATORY`. `Transaction` and `PaymentOrder` do not map every column yet; map the rest when a feature needs them (#10: `failure_reason`, `completed_at`, `provider_ref`, `raw_callback`).
+- `TopupService.create` is not `@Transactional`. It checks the amount and looks for an existing order, checks the wallet, creates the payment URL (a real gateway may need a network call), then uses `TransactionTemplate` for the two INSERTs only.
+- Idempotency, database part only (Redis comes in #15): `IdempotencyKey.parse` (in `common.idempotency`) accepts only full UUIDs. The request hash is `SHA-256("TOPUP|" + amount)`; the prefix separates request types. The same key and amount return the existing order with 201 and its current status. Another amount returns 422 `IDEMPOTENCY_KEY_REUSED`. A race is caught as `DataIntegrityViolationException`, then the order is read again **after** the rollback; if there is none, the error is rethrown. Until #15, `DUPLICATE_REQUEST` is never returned and keys do not expire after 24 hours.
+- `PaymentOrder` ids are chosen by the application (the payment URL contains them), so it implements `Persistable` to avoid a SELECT before the INSERT. `expiresAt` is cut to microseconds, the precision PostgreSQL stores.
+- A locked wallet gets 403 `WALLET_LOCKED` when creating a top-up. The check takes no lock, so #10 must decide what happens when a wallet is locked after the order is created.
+- `spring.jackson.deserialization.accept-float-as-int: false`: by default `10000.5` was read as `10000`. It is now a 400 in every request body.
+- Reference code: `TX` + date in Vietnam (`yyMMdd`) + 10 random characters (50 bits), without I, L, O and U.
+- The mock gateway is in `payment.mock`, only in profiles `local` and `demo` (`MockGatewayProfileTests` guards this). `prod` alone has no `PaymentGateway` bean, so the application does not start. The page `/mock-gateway/pay/{orderId}` is public and not in `openapi.yaml`. Its server, not the browser, signs the callback and sends it over HTTP. Its buttons always work, and `providerRef` is always `MOCK-<orderId>`, so duplicate and late callbacks can be tested by hand. The callback endpoint comes in #10, so until then the page shows HTTP 404.
+
 **Tests**
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
@@ -110,7 +121,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. CI was green on PR #26 and `main`.
+- **Failing tests:** none known. All 101 tests passed locally with #9.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -126,8 +137,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/topup-order`.
-2. Implement **#9**: create a top-up payment order with the mock gateway. It introduces the `PaymentGateway` interface and migration `V2`. Read the acceptance criteria in the GitHub issue first.
-3. Then #10, the first caller of `LedgerService.record`.
+1. After the #9 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/topup-callback`.
+2. Implement **#10**: the callback that credits the wallet, and the first caller of `LedgerService.record`. Read the acceptance criteria in the GitHub issue first. Check the signature with `MockGatewaySigner` (compare in constant time, `MessageDigest.isEqual`), and keep the endpoint in the `local` and `demo` profiles, because it belongs to the mock gateway.
+3. Then #11 (week 6).
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

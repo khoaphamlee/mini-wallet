@@ -3,13 +3,10 @@ package com.khoaphamlee.wallet.auth.application;
 import com.khoaphamlee.wallet.auth.domain.RefreshToken;
 import com.khoaphamlee.wallet.auth.infra.JwtProperties;
 import com.khoaphamlee.wallet.auth.infra.RefreshTokenRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.khoaphamlee.wallet.common.crypto.Hashing;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,11 +50,6 @@ public class RefreshTokenService {
      * random bits, so there is nothing to guess, and lookups by hash must be quick.
      */
     public static String hash(String rawToken) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(rawToken.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is always available in the JDK", ex);
-        }
+        return Hashing.sha256Hex(rawToken);
     }
 }

@@ -205,6 +205,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -662,7 +664,7 @@ components:
           format: uuid
         referenceCode:
           type: string
-          example: TX2611090001A3F
+          example: TX2611097K3M9QX2AB
         status:
           $ref: '#/components/schemas/TransactionStatus'
         amount:
@@ -752,7 +754,7 @@ components:
           format: uuid
         referenceCode:
           type: string
-          example: TX2611090001A3F
+          example: TX2611097K3M9QX2AB
         type:
           $ref: '#/components/schemas/TransactionType'
         status:
