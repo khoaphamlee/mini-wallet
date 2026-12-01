@@ -1,0 +1,120 @@
+# Progress
+
+Last updated: 2026-12-01, `main` at `e91bde8` (PR #26). Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+
+**Status:** weeks 1–4 of the 12-week plan are done, about one week ahead of schedule. The user is taking a few days to review before week 5. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+
+## Milestones
+
+GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (auto-adds new issues and PRs).
+
+### Done
+
+- [x] Week 1 — Requirements: PRD, user stories, MVP scope (`docs/PRD.md`)
+- [x] Week 2 — Design: ERD, architecture, OpenAPI, ADR 0001–0005
+- [x] Week 3 — Project setup (PR #1)
+  - [x] Repo, Spring Boot skeleton, docker-compose, Flyway `V1__init.sql`
+  - [x] GitHub Actions CI (`build` job), ruleset on `main` (PR required, `build` must pass, no force push)
+  - [x] Spotless (Palantir), PR template, English README, Projects board, 20 issues for weeks 4–8
+- [x] Week 4 — Auth
+  - [x] [#2] Unified error handling with ProblemDetail, `traceId` (PR #22)
+  - [x] [#3] Stateless JWT security config, ADR 0006 (PR #23)
+  - [x] [#4] Registration `POST /auth/register` (PR #24)
+  - [x] [#5] Login `POST /auth/login`, access and refresh tokens (PR #25)
+  - [x] [#6] Refresh rotation `POST /auth/refresh`, logout `POST /auth/logout` (PR #26)
+
+### In progress
+
+- Nothing. Next up is week 5.
+
+### Not started
+
+- [ ] Week 5 — Wallet and ledger
+  - [ ] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05)
+  - [ ] [#8] Ledger service: double-entry entries
+  - [ ] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06)
+  - [ ] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
+- [ ] Week 6 — Transfer
+  - [ ] [#11] Set and change transaction PIN (US-04), including `GET /users/me`
+  - [ ] [#12] Recipient lookup by phone (US-07)
+  - [ ] [#13] Transfer with ordered pessimistic locks (US-08)
+  - [ ] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
+- [ ] Week 7 — Idempotency and frontend
+  - [ ] [#15] Idempotency-Key with Redis (US-09)
+  - [ ] [#16] Concurrency test: 100 parallel transfers (NFR-1)
+  - [ ] [#17] Frontend: project setup and login page
+  - [ ] [#18] Frontend: home and transfer screens
+- [ ] Week 8 — History and MVP release
+  - [ ] [#19] Transaction history API with filters and pagination (US-10)
+  - [ ] [#20] Frontend: transaction history screen
+  - [ ] [#21] Release `v0.1.0`
+- [ ] Week 9 — Security: rate limiting, audit log; cross-access tests, OWASP Top 10 review
+- [ ] Week 10 — Events and reconciliation: outbox, RabbitMQ, email on money received; nightly reconciliation; expire pending top-ups
+- [ ] Week 11 — Deployment and monitoring: Dockerfile, CD pipeline, VPS, HTTPS, domain; Prometheus, Grafana, alerts, backup
+- [ ] Week 12 — Measure and polish: k6 load test, `docs/performance.md`, README, demo GIF, runbook, tag `v1.0.0`
+
+## Decisions made during implementation
+
+These are settled and already in the code, but not written in `docs/` (or only partly).
+
+**Stack and layout**
+
+- Java 21, Spring Boot 4.1.2, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
+- Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
+- Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `payment_orders` comes in `V2` (#9); `outbox_events` and `audit_logs` later. Never edit a migration that has run.
+- Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
+- The JVM runs in **UTC**: `TimeZone.setDefault` in `WalletApplication.main` and `-Duser.timezone=UTC` in the Surefire `argLine`. Reason: Windows reports `Asia/Saigon`, which PostgreSQL 17 rejects. When JaCoCo is added, the `argLine` must become `@{argLine} -Duser.timezone=UTC`.
+- Profiles: `local` is the default (also used by tests and CI); `prod` reads secrets from environment variables (see SPEC.md §10). The local JWT secret in `application-local.yaml` is for development and tests only.
+
+**Code conventions**
+
+- No `Service` interface plus `ServiceImpl`. Add an interface only when there are two or more implementations (for example `PaymentGateway` in #9) or a module boundary needs one.
+- Entities: Lombok `@Getter` and `@NoArgsConstructor(access = PROTECTED)`; no `@Data`, no setters; state changes through methods with a business meaning (`User.register`, later `changePin`). IDs use `GenerationType.UUID`. `created_at`/`updated_at` set in `@PrePersist`/`@PreUpdate`.
+- `CHAR(n)` columns need `@JdbcTypeCode(SqlTypes.CHAR)` or schema validation fails. `SMALLINT` maps to `short`.
+- Reference other aggregates by id (`RefreshToken.userId`), not `@ManyToOne`, unless navigation is really needed.
+- DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
+- Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
+- Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Auth behaviour**
+
+- JWT claims: `iss = mini-wallet`, `sub` = user id, `role`, `iat`, `exp`. The `role` claim becomes the authority `ROLE_<role>`. Controllers read the user id with `@AuthenticationPrincipal Jwt` → `getSubject()`.
+- Public endpoints: `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/payments/mock-gateway/callback`, `/actuator/health/**`, `/error`. `/admin/**` needs `ADMIN`. Everything else needs a token.
+- Registration: email trimmed and lowercased; phone must match `^(0|84|\+84)[35789]\d{8}$` and is stored as `+84` + 9 digits; password 8–72 characters (BCrypt limit) with a letter and a digit. Duplicate checks run first, and a race is caught through the constraint names `users_email_key` / `users_phone_key`.
+- Login: unknown email, wrong password and disabled account all return 401 `INVALID_CREDENTIALS` with an identical body; unknown emails still run a dummy BCrypt check to equalise timing.
+- Refresh token: 32 random bytes from `SecureRandom`, Base64url; only the SHA-256 hex hash is stored. Refresh revokes the old token with a conditional `UPDATE ... WHERE revoked_at IS NULL` (only one concurrent request wins). Reusing a revoked token revokes all the user's tokens (`@Transactional(noRollbackFor = BusinessException.class)` keeps that revocation). Disabled users get `INVALID_TOKEN`. Logout needs an access token, ignores unknown or foreign tokens and always returns 204.
+
+**Tests**
+
+- Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
+- Tests share one database per Spring context, so test data must be unique: use `AuthTestData.randomEmail()` / `randomPhone()`.
+- Concurrency tests start threads together with a `CountDownLatch` and assert exactly one winner.
+
+**Process**
+
+- Code, comments, commits, PRs, issues, README and new files in `docs/` are in English. Existing design docs (PRD, architecture, database, ADR 0001–0005) stay in Vietnamese.
+- One branch per issue (`feat/...`, `fix/...`, `chore/...`, `docs/...`), Conventional Commits, PR with the template and `Closes #n`, squash merge.
+
+## Bugs, failing tests, open items
+
+- **Failing tests:** none known. CI was green on PR #26 and `main`.
+- **Known limitations (accepted):**
+  - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
+  - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
+  - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
+- **Tech debt / housekeeping:**
+  - `README.md` "Status" line is outdated (still says project setup in progress).
+  - No root `.gitattributes`. The Windows checkout uses CRLF, the Mac and CI use LF; consider `* text=auto eol=lf` (then `git add --renormalize .`). Running git from a Linux shell on the Windows checkout shows every file as modified; use Windows git or `git -c core.autocrlf=true status`.
+  - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
+  - CI still runs `chmod +x mvnw`; harmless, remove once `mvnw` is committed with the executable bit.
+  - Check that the GitHub Projects board is public.
+  - `GET /users/me` (in `openapi.yaml`) is not implemented yet; planned with #11.
+- **Environment notes:** two machines are used. Windows (`D:\Project\mini-wallet`): use `cmd` (`mvnw verify`) or PowerShell (`.\mvnw verify`). Mac (`~/mini-wallet`): `./mvnw verify`; its remote is `https://khoaphamlee@github.com/khoaphamlee/mini-wallet.git` with a personal fine-grained token, because the Keychain also holds a work GitHub account. Docker must be running for tests (OrbStack on the Mac).
+
+## Next steps
+
+1. Start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/wallet-on-registration`.
+2. Implement **#7**: a `wallet` module (`api`, `application`, `domain`, `infra`) with a `Wallet` entity mapped to `wallets` (`CHAR(3)` currency needs `@JdbcTypeCode(SqlTypes.CHAR)`); create the wallet with balance 0 in the same transaction as registration (call a public `wallet` service from `RegistrationService`, keeping module rules); `GET /api/v1/wallets/me` returning `WalletResponse` (id, balance, currency, status, updatedAt) for the current user only; tests including "a user cannot read another user's wallet".
+3. Then #8 → #9 → #10 in order. #9 introduces the `PaymentGateway` interface and migration `V2`.
+4. Housekeeping when convenient: update the README status, add `.gitattributes`.
+5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
