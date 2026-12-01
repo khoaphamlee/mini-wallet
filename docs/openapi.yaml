@@ -175,6 +175,8 @@ paths:
                 $ref: '#/components/schemas/WalletResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/topups:
     post:
