@@ -6,7 +6,7 @@ An e-wallet backend that keeps every balance correct under concurrent requests, 
 
 It is a portfolio project built the way a production team would build it: requirements and design documents first, architecture decision records, migrations, automated tests and CI on every pull request.
 
-> **Status:** in development. Project setup is in progress; the MVP (auth, top-up, transfer, history) is planned for January 2027.
+> **Status:** in development. The API for auth, top-ups and transfers works; the web frontend and the transaction history are in progress. The MVP is planned for January 2027.
 
 ## Features
 
@@ -34,11 +34,11 @@ It is a portfolio project built the way a production team would build it: requir
 
 Java 21 · Spring Boot 4.1 · Spring Security · Spring Data JPA · PostgreSQL 17 · Flyway · Redis 7 · JUnit 5 · Testcontainers · Docker Compose · GitHub Actions
 
-Frontend (planned): React and TypeScript.
+Frontend: React 19 · TypeScript · Vite · React Router · Vitest
 
 ## Getting started
 
-Prerequisites: JDK 21 and Docker.
+Prerequisites: JDK 21, Docker and Node.js 26.
 
 ```bash
 # 1. Start PostgreSQL and Redis
@@ -47,6 +47,11 @@ docker compose up -d
 # 2. Run the backend with the default `local` profile
 cd backend
 ./mvnw spring-boot:run      # Windows: mvnw spring-boot:run
+
+# 3. In another terminal, run the frontend on http://localhost:5173
+cd frontend
+npm install
+npm run dev
 ```
 
 Flyway applies the database migrations when the application starts.
@@ -56,6 +61,11 @@ Flyway applies the database migrations when the application starts.
 ```bash
 cd backend
 ./mvnw verify
+
+cd ../frontend
+npm run lint
+npm test
+npm run build
 ```
 
 Integration tests start their own PostgreSQL and Redis containers through Testcontainers, so Docker must be running. `verify` also checks code formatting; run `./mvnw spotless:apply` to fix it.
@@ -65,6 +75,7 @@ Integration tests start their own PostgreSQL and Redis containers through Testco
 ```
 mini-wallet/
 ├── backend/              Spring Boot application
+├── frontend/             React application
 ├── docs/                 Requirements, design documents and ADRs
 ├── docker-compose.yml    PostgreSQL and Redis for local development
 └── .github/              CI workflow and pull request template

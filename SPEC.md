@@ -185,12 +185,13 @@ Errors raised by Spring itself keep their status; 400 uses `VALIDATION_ERROR`, o
 - Roles `CUSTOMER`, `ADMIN`; `/api/v1/admin/**` is `ADMIN` only. Data is always filtered by the user id from the token, never from the request.
 - BCrypt (cost 10) for passwords and PINs.
 - Rate limiting with Bucket4j on Redis (BR-14), post-MVP.
+- The frontend keeps both tokens in memory only, never in browser storage, and refreshes them once when the API answers 401.
 - CORS only for the frontend origin. Never log passwords, PINs, tokens or the `Authorization` header.
 - Audit log for logins (success and failure), PIN changes, wallet lock and unlock (post-MVP).
 
 ## 10. Tech stack and environments
 
-Java 21, Spring Boot 4.1, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Planned: RabbitMQ, React + TypeScript (Vite), Prometheus, Grafana, Caddy, k6.
+Java 21, Spring Boot 4.1, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: RabbitMQ, Prometheus, Grafana, Caddy, k6.
 
 | Environment | Profile | Notes |
 | --- | --- | --- |
@@ -202,6 +203,6 @@ Java 21, Spring Boot 4.1, Spring Security (OAuth2 Resource Server), Spring Data 
 ## 11. Definition of done (per issue)
 
 - Acceptance criteria of the GitHub issue met, with tests (integration tests use Testcontainers, not H2).
-- `mvnw spotless:apply` and `mvnw verify` pass locally; CI `build` is green.
+- `mvnw spotless:apply` and `mvnw verify` pass locally; for frontend changes also `npm run lint`, `npm test` and `npm run build`. CI `build` is green.
 - Docs updated when behaviour, schema, API or a decision changes (`docs/`, `openapi.yaml`, a new ADR).
 - One branch and one pull request per issue, `Closes #n` in the description, squash merge.
