@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../api/client'
 import { lookUpRecipient, transfer, type Recipient, type Transfer, type TransferAttempt } from '../api/wallet'
-import { formatVnd, MAX_TRANSFER, MIN_TRANSFER, parseVnd } from '../money'
+import { formatVnd, parseAmount, TRANSFER_RANGE } from '../money'
+import { AmountField } from './AmountField'
 import { ErrorAlert } from './ErrorAlert'
 import { PinField } from './PinField'
 import { TextField } from './TextField'
@@ -92,12 +93,10 @@ type DetailsProps = {
 
 function DetailsStep({ recipient, previous, onBack, onNext }: DetailsProps) {
   const [invalidAmount, setInvalidAmount] = useState(false)
-  const range = `Từ ${formatVnd(MIN_TRANSFER)} đến ${formatVnd(MAX_TRANSFER)}.`
   const { onSubmit } = useSubmit(async (form) => {
-    const amount = parseVnd(String(form.get('amount')))
-    const valid = amount !== null && amount >= MIN_TRANSFER && amount <= MAX_TRANSFER
-    setInvalidAmount(!valid)
-    if (valid) onNext(amount, String(form.get('note')).trim())
+    const amount = parseAmount(String(form.get('amount')), TRANSFER_RANGE)
+    setInvalidAmount(amount === null)
+    if (amount !== null) onNext(amount, String(form.get('note')).trim())
   })
 
   return (
@@ -105,17 +104,7 @@ function DetailsStep({ recipient, previous, onBack, onNext }: DetailsProps) {
       <h1>Chuyển tới {recipient.maskedName}</h1>
       <p className="hint">{recipient.phone}. Hãy kiểm tra đúng tên người nhận.</p>
       <form className="actions" onSubmit={onSubmit}>
-        <TextField
-          label="Số tiền (₫)"
-          name="amount"
-          inputMode="numeric"
-          autoComplete="off"
-          defaultValue={previous?.amount}
-          hint={range}
-          error={invalidAmount ? `Số tiền chưa hợp lệ. ${range}` : undefined}
-          autoFocus
-          required
-        />
+        <AmountField range={TRANSFER_RANGE} invalid={invalidAmount} defaultValue={previous?.amount} />
         <TextField
           label="Ghi chú (không bắt buộc)"
           name="note"

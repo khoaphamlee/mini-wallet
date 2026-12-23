@@ -1,9 +1,11 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useLoggedIn } from './api/session'
+import { HistoryPage } from './pages/HistoryPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { PinPage } from './pages/PinPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { TopupPage } from './pages/TopupPage'
 import { TransferPage } from './pages/TransferPage'
 
 /**
@@ -20,7 +22,9 @@ export function App() {
     <Routes>
       <Route element={<Only when={loggedIn} otherwise="/login" />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="/pin" element={<PinPage />} />
+        <Route path="/topup" element={<TopupPage />} />
         <Route path="/transfer" element={<TransferPage />} />
       </Route>
       <Route element={<Only when={!loggedIn} otherwise="/" />}>

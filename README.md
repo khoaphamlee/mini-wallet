@@ -6,7 +6,7 @@ An e-wallet backend that keeps every balance correct under concurrent requests, 
 
 It is a portfolio project built the way a production team would build it: requirements and design documents first, architecture decision records, migrations, automated tests and CI on every pull request.
 
-> **Status:** in development. The API for auth, top-ups, transfers and the transaction history works, and the web frontend can register, log in and transfer. The history screen is in progress. The MVP is planned for January 2027.
+> **Status:** in development. The API and the web frontend work for registration, login, top-ups with a mock gateway, transfers and the transaction history. The MVP is planned for January 2027.
 
 ## Features
 
