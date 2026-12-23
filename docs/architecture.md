@@ -277,7 +277,7 @@ flowchart LR
     health -->|DOWN| rollback[Quay về image trước]
 ```
 
-Trên VPS, `docker-compose.yml` gồm: `caddy`, `backend`, `frontend` (Nginx phục vụ file tĩnh), `postgres`, `redis`, `rabbitmq`, `prometheus`, `grafana`. Chỉ `caddy` mở cổng 80 và 443 ra ngoài.
+Trên VPS, `docker-compose.yml` gồm: `caddy` (kèm sẵn file tĩnh của frontend), `backend`, `postgres`, `redis`, `rabbitmq`, `prometheus`, `grafana`. Chỉ `caddy` mở cổng 80 và 443 ra ngoài.
 
 | Môi trường | Spring profile | Ghi chú |
 | --- | --- | --- |

@@ -32,3 +32,14 @@ updates:
     groups:
       actions:
         patterns: ['*']
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    ignore:
+      # The project stays on Java 21, a version with long-term support.
+      - dependency-name: eclipse-temurin
+        update-types: ['version-update:semver-major']

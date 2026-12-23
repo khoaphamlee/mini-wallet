@@ -1,0 +1,6 @@
+# Only what the build needs. Everything else would make the build slower or end up in a layer.
+*
+!.mvn
+!mvnw
+!pom.xml
+!src/main

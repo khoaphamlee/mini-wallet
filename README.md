@@ -105,6 +105,15 @@ npm run build
 
 Integration tests start their own PostgreSQL, Redis, RabbitMQ and Mailpit containers through Testcontainers, so Docker must be running. `verify` also checks code formatting; run `./mvnw spotless:apply` to fix it.
 
+### Docker images
+
+Every merge to `main` publishes `ghcr.io/khoaphamlee/mini-wallet/backend` and `.../frontend`, with the commit as tag. To build them yourself:
+
+```bash
+docker build -t mini-wallet-backend backend
+docker build -t mini-wallet-frontend frontend
+```
+
 ## Project structure
 
 ```
@@ -114,7 +123,7 @@ mini-wallet/
 ├── docs/                 Requirements, design documents and ADRs
 ├── CHANGELOG.md          What changed in each release
 ├── docker-compose.yml    PostgreSQL, Redis, RabbitMQ and Mailpit for local development
-└── .github/              CI workflow and pull request template
+└── .github/              CI workflows and pull request template
 ```
 
 ## Documentation

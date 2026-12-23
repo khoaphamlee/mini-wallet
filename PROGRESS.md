@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, after week 10. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, during week 11. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–10 of the 12-week plan are done. The MVP is release `v0.1.0`; weeks 9 and 10 are not released yet. Next is week 11 (deployment and monitoring).
+**Status:** weeks 1–10 of the 12-week plan are done. The MVP is release `v0.1.0`; weeks 9 and 10 are not released yet. Week 11 (deployment and monitoring) is in progress.
 
 ## Milestones
 
@@ -56,9 +56,19 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#62] Outbox relay: publish events to RabbitMQ (PR #68)
   - [x] [#63] Email when money is received (PR #69)
 
+### In progress
+
+- [ ] Week 11 — Deployment and monitoring (GitHub milestone "Week 11 – Deployment and monitoring"). #55 is split over #71–#74
+  - [x] [#70] Docker images for backend and frontend
+  - [ ] [#71] Metrics and JSON logs (NFR-8)
+  - [ ] [#72] Separate database users and audit log retention
+  - [ ] [#73] Production Compose file with Caddy and HTTPS
+  - [ ] [#74] Prometheus, Grafana and alerts
+  - [ ] [#75] Deploy to a VPS with automatic rollback
+  - [ ] [#76] Nightly database backups with a tested restore
+
 ### Not started
 
-- [ ] Week 11 — Deployment and monitoring: Dockerfile, CD pipeline, VPS, HTTPS, domain; Prometheus, Grafana, alerts, backup
 - [ ] Week 12 — Measure and polish: k6 load test (add the results to `docs/performance.md`), README, demo GIF, runbook, tag `v1.0.0`
 
 ## Decisions made during implementation
@@ -83,6 +93,14 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Docker images (#70)**
+
+- The frontend image is Caddy with the built files. It also passes `/api` and `/mock-gateway` to the backend, so production needs no separate Nginx.
+- Images are built for every pull request, but only published from `main` after `build` succeeded, by a job that is the only one with `packages: write`.
+- `mvnw` needs `unzip` in the image. Without it, it downloads another archive of Maven, whose checksum differs from `distributionSha256Sum`.
+- Dependabot must not move the base image to another major version of Java: the project stays on 21 (LTS).
+- Both containers run as their own user, and the application cannot write to its own files.
 
 **Security review (#49)**
 
@@ -256,7 +274,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `TopupPage` opens the payment page in a new tab, because leaving the app loses the tokens in memory. It checks the result when the user comes back (`visibilitychange` or `focus`) or presses the button. Leaving the page is harmless: the order stays in the history as "Đang chờ".
 - A top-up keeps its idempotency key for the same amount. After a failed payment there is a new key, because the old one would return the failed order.
 - `useLoad` ignores answers that arrive after a newer request, so a slow page cannot replace the one the user asked for later.
-- CI: the jobs `backend` and `frontend` run in parallel. `build`, the only check that the ruleset requires, succeeds only if both do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
+- CI: the jobs `backend`, `frontend` and `images` run in parallel. `build`, the only check that the ruleset requires, succeeds only if all of them do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
 
 **Tests**
 
@@ -284,13 +302,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
   - `audit_logs` grows forever and holds IP addresses, which are personal data. Decide how long to keep them before real users exist (week 11).
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
-  - No root `.gitattributes`. The Windows checkout uses CRLF, the Mac and CI use LF; consider `* text=auto eol=lf` (then `git add --renormalize .`). Running git from a Linux shell on the Windows checkout shows every file as modified; use Windows git or `git -c core.autocrlf=true status`.
   - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
   - Check that the GitHub Projects board is public.
 - **Environment notes:** two machines are used. Windows (`D:\Project\mini-wallet`): use `cmd` (`mvnw verify`) or PowerShell (`.\mvnw verify`). Mac (`~/mini-wallet`): `./mvnw verify`; its remote is `https://khoaphamlee@github.com/khoaphamlee/mini-wallet.git` with a personal fine-grained token, because the Keychain also holds a work GitHub account. Docker must be running for tests (OrbStack on the Mac).
 
 ## Next steps
 
-1. Week 11: create the issues for deployment and monitoring (#55 lists the security part).
-2. Housekeeping when convenient: add `.gitattributes`.
-3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+1. Week 11: #71 to #74 need no server. #75 and #76 need a VPS, a domain and a storage for backups.
+2. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
