@@ -4,6 +4,7 @@ import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
 import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
+import com.khoaphamlee.wallet.wallet.domain.WalletType;
 import com.khoaphamlee.wallet.wallet.infra.WalletRepository;
 import java.util.Collection;
 import java.util.Map;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Creates and reads customer wallets. */
+/** Creates, reads and locks customer wallets, and moves money between them. */
 @Service
 public class WalletService {
 
@@ -154,6 +155,29 @@ public class WalletService {
         from.debit(amount);
         to.credit(amount);
         return new TransferBalances(from.getBalance(), to.getBalance());
+    }
+
+    /** @throws BusinessException {@code WALLET_NOT_FOUND}, also for a system wallet */
+    @Transactional(readOnly = true)
+    public WalletDetails getCustomerWallet(UUID walletId) {
+        return wallets.findByIdAndType(walletId, WalletType.USER)
+                .map(WalletDetails::from)
+                .orElseThrow(() -> new BusinessException(ErrorCode.WALLET_NOT_FOUND));
+    }
+
+    /**
+     * Locks or unlocks a customer wallet, inside the caller's transaction. It waits for a transfer that
+     * holds the row, and every later transfer waits for this change, so no money moves after it commits.
+     *
+     * @return false if the wallet already had this status
+     * @throws BusinessException {@code WALLET_NOT_FOUND}, also for a system wallet
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean changeStatus(UUID walletId, WalletStatus status) {
+        Wallet wallet = wallets.findByIdForUpdate(walletId)
+                .filter(found -> found.getType() == WalletType.USER)
+                .orElseThrow(() -> new BusinessException(ErrorCode.WALLET_NOT_FOUND));
+        return wallet.changeStatus(status);
     }
 
     private Wallet lock(UUID walletId) {

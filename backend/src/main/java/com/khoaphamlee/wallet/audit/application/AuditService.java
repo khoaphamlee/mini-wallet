@@ -42,16 +42,22 @@ public class AuditService {
     /** @param actorId may be null, see {@link AuditLog} */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AuditAction action, UUID actorId) {
-        save(action, actorId, null);
+        save(action, actorId, null, null);
     }
 
     /** @param metadata details without secrets and without text typed by an unknown person */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AuditAction action, UUID actorId, Map<String, String> metadata) {
-        save(action, actorId, jsonMapper.writeValueAsString(metadata));
+        save(action, actorId, null, jsonMapper.writeValueAsString(metadata));
     }
 
-    private void save(AuditAction action, UUID actorId, String metadata) {
+    /** For an action of one person on something else, such as an admin locking a customer's wallet. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void record(AuditAction action, UUID actorId, AuditTarget target, Map<String, String> metadata) {
+        save(action, actorId, target, jsonMapper.writeValueAsString(metadata));
+    }
+
+    private void save(AuditAction action, UUID actorId, AuditTarget target, String metadata) {
         String ip = null;
         String userAgent = null;
         // There is no request in a scheduled job.
@@ -60,7 +66,15 @@ public class AuditService {
             ip = truncate(request.getRemoteAddr(), MAX_IP_LENGTH);
             userAgent = truncate(userAgent(request), MAX_USER_AGENT_LENGTH);
         }
-        auditLogs.save(AuditLog.of(action, actorId, ip, userAgent, metadata, clock.instant()));
+        auditLogs.save(AuditLog.of(
+                action,
+                actorId,
+                target == null ? null : target.type(),
+                target == null ? null : target.id(),
+                ip,
+                userAgent,
+                metadata,
+                clock.instant()));
     }
 
     /**

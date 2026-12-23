@@ -5,12 +5,14 @@ import static com.khoaphamlee.wallet.auth.AuthTestData.randomPhone;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
+import com.khoaphamlee.wallet.admin.application.AdminWalletService;
 import com.khoaphamlee.wallet.auth.application.PinService;
 import com.khoaphamlee.wallet.auth.application.RegistrationService;
 import com.khoaphamlee.wallet.auth.domain.User;
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.application.WalletService;
+import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -49,6 +51,9 @@ class TransferConcurrencyTests {
 
     @Autowired
     private RegistrationService registrationService;
+
+    @Autowired
+    private AdminWalletService adminWalletService;
 
     @Autowired
     private PinService pinService;
@@ -186,6 +191,57 @@ class TransferConcurrencyTests {
         assertThat(results).containsExactlyInAnyOrder(null, null, ErrorCode.DAILY_LIMIT_EXCEEDED);
         assertThat(balance(aliceWallet)).isEqualTo(60_000_000);
         assertThat(balance(bobWallet)).isEqualTo(40_000_000);
+    }
+
+    /** US-11: an admin locks the wallet while a transfer holds it. The transfer finishes, then the lock. */
+    @Test
+    void lockingAWalletWaitsForARunningTransfer() throws Exception {
+        setBalance(aliceWallet, 100_000);
+
+        Future<?> lock;
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            lock = transactionTemplate.execute(status -> {
+                walletService.transfer(aliceWallet, bobWallet, 30_000);
+                Future<?> waiting = executor.submit(() -> lockWallet(aliceWallet));
+                waitUntilBlockedOnWallets(1);
+                return waiting;
+            });
+        }
+        lock.get();
+
+        assertThat(balance(aliceWallet)).isEqualTo(70_000);
+        assertThat(adminWalletService.get(aliceWallet).wallet().status()).isEqualTo(WalletStatus.LOCKED);
+        assertThat(moveMoney(aliceWallet, bobWallet, 30_000)).isEqualTo(ErrorCode.WALLET_LOCKED);
+        assertThat(balance(aliceWallet)).isEqualTo(70_000);
+    }
+
+    /**
+     * The other way round: the transfer still sees an active wallet, because the lock is not committed
+     * yet. It must check again after it got the row, or money would leave a locked wallet.
+     */
+    @Test
+    void transferThatWaitsForTheLockOfAnAdminIsRefused() throws Exception {
+        pinService.change(alice.getId(), null, PIN);
+        setBalance(aliceWallet, 100_000);
+
+        Future<ErrorCode> transfer;
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            transfer = transactionTemplate.execute(status -> {
+                lockWallet(aliceWallet);
+                Future<ErrorCode> waiting = executor.submit(() -> transfer(alice, bob, 30_000));
+                waitUntilBlockedOnWallets(1);
+                return waiting;
+            });
+        }
+
+        assertThat(transfer.get()).isEqualTo(ErrorCode.WALLET_LOCKED);
+        assertThat(balance(aliceWallet)).isEqualTo(100_000);
+        assertThat(balance(bobWallet)).isZero();
+    }
+
+    /** Bob stands in for the admin: only the API checks the role. */
+    private void lockWallet(UUID walletId) {
+        adminWalletService.changeStatus(bob.getId(), walletId, WalletStatus.LOCKED, "Suspicious activity");
     }
 
     private ErrorCode transfer(User from, User to, long amount) {

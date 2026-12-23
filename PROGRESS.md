@@ -46,8 +46,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 - [ ] Week 9 — Security (GitHub milestone "Week 9 – Security")
   - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008 (PR #50)
-  - [x] [#46] Audit log for logins and PIN changes
-  - [ ] [#47] Admin: view, lock and unlock wallets (US-11), needs #46
+  - [x] [#46] Audit log for logins and PIN changes (PR #51)
+  - [x] [#47] Admin: view, lock and unlock wallets (US-11)
   - [ ] [#48] Cross-access tests for every endpoint (NFR-6)
   - [ ] [#49] OWASP Top 10 review and dependency scanning, last
 
@@ -80,11 +80,18 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
 
+**Admin wallets (#47)**
+
+- Module `admin` combines `wallet`, `auth` and `audit`, because `wallet` must not depend on `auth`.
+- Locking takes the same row lock as a transfer, so no money moves once the lock is committed. Setting the status a wallet already has changes and logs nothing.
+- System wallets give 404: they have no owner, and locking them would make no sense.
+- Admins are created by hand in the database (README). There is no search for wallets and no admin screen; F12 does not ask for them.
+- Jackson refuses numbers for enums (`fail-on-numbers-for-enums`). By default it read `{"status": 1}` as `LOCKED`.
+
 **Audit log (#46)**
 
 - Call `AuditService.record` inside the transaction of the action (`MANDATORY`). A method that records a failure and then throws needs `noRollbackFor = BusinessException.class`, like `LoginService.login` and `PinService`.
 - If an entry cannot be saved, the action fails too. So nothing the client controls may break an entry: the user agent is cut to 300 characters and ignored if Spring Security refuses to read it. Otherwise a client could undo the counter of wrong PINs with a malformed header.
-- #47 adds `WALLET_LOCKED`, `WALLET_UNLOCKED` and maps `target_type` and `target_id`, which exist in the table but not yet in the entity.
 - Not logged on purpose: single wrong PINs, the email of a login for an unknown account, and requests refused by a rate limit.
 
 **Rate limits (#45, ADR 0008)**
@@ -224,9 +231,9 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 289 backend tests passed with #46, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 308 backend tests passed with #47, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
-  - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
+  - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token. This also applies to the role: an admin who loses it keeps admin access until the token expires.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
   - Any logged-in user can look up phone numbers one by one and see which are registered. Masked names limit what they learn, and the lookup is limited to 20 per minute per user (#45).
   - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
@@ -241,6 +248,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Implement the week 9 issues in this order: #47, #48, #49, each on its own branch from up-to-date `main`.
+1. Implement the week 9 issues in this order: #48, #49, each on its own branch from up-to-date `main`.
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

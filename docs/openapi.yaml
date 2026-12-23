@@ -438,6 +438,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminWalletResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -449,7 +451,11 @@ paths:
     patch:
       tags: [Admin]
       summary: Lock or unlock a wallet (admin only)
-      description: Writes an audit log entry with the admin, reason and time.
+      description: |
+        Writes an audit log entry with the admin, reason and time. If the wallet already has the requested
+        status, nothing changes, nothing is logged, and the answer is still 200.
+
+        Waits for a transfer that is using the wallet. A system wallet returns 404, like an unknown id.
       operationId: adminUpdateWalletStatus
       parameters:
         - $ref: '#/components/parameters/WalletId'
@@ -474,6 +480,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          description: SERVICE_BUSY, the wallet lock could not be acquired in time. Safe to retry.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
 components:
   securitySchemes:
@@ -891,6 +903,7 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+          description: Without control characters. Saved in the audit log
 
     FieldError:
       type: object

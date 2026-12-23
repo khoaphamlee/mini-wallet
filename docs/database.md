@@ -154,9 +154,9 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | --- | --- | --- | --- |
 | id | BIGINT | PK, identity | |
 | actor_id | UUID | NULL, FK → users.id | NULL khi là job hệ thống, hoặc đăng nhập sai với email không tồn tại. Với `LOGIN_FAILED`, đây là tài khoản bị thử đăng nhập, không chứng minh chính chủ đã làm |
-| action | VARCHAR(50) | NOT NULL | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `PIN_SET`, `PIN_CHANGED`, `PIN_LOCKED`; `WALLET_LOCKED`, `WALLET_UNLOCKED` (làm cùng #47). Không có `CHECK`, để thêm hành động mới không cần migration |
-| target_type | VARCHAR(30) | NULL | |
-| target_id | VARCHAR(64) | NULL | |
+| action | VARCHAR(50) | NOT NULL | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `PIN_SET`, `PIN_CHANGED`, `PIN_LOCKED`, `WALLET_LOCKED`, `WALLET_UNLOCKED`. Không có `CHECK`, để thêm hành động mới không cần migration |
+| target_type | VARCHAR(30) | NULL | Đối tượng bị tác động nếu khác người làm, ví dụ `WALLET` |
+| target_id | VARCHAR(64) | NULL | Ví dụ id của ví bị khóa |
 | ip | VARCHAR(45) | NULL | Đủ cho IPv6 |
 | user_agent | VARCHAR(300) | NULL | Cắt còn 300 ký tự. NULL nếu header chứa ký tự không hợp lệ |
 | metadata | JSONB | NULL | Ví dụ lý do đăng nhập sai (`UNKNOWN_EMAIL`, `WRONG_PASSWORD`, `USER_DISABLED`), lý do khóa ví. Không ghi mật khẩu, PIN, token, hay email người lạ gõ vào |
