@@ -3,6 +3,8 @@ package com.khoaphamlee.wallet.auth.api;
 import com.khoaphamlee.wallet.auth.application.LoginService;
 import com.khoaphamlee.wallet.auth.application.RegistrationService;
 import com.khoaphamlee.wallet.auth.application.TokenRefreshService;
+import com.khoaphamlee.wallet.common.ratelimit.RateLimit;
+import com.khoaphamlee.wallet.common.ratelimit.RateLimited;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -33,6 +35,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @RateLimited(RateLimit.REGISTER)
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return UserResponse.from(
@@ -40,6 +43,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @RateLimited(RateLimit.LOGIN)
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return TokenResponse.from(loginService.login(request.email(), request.password()));
     }

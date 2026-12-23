@@ -32,7 +32,8 @@ import org.testcontainers.utility.DockerImageName;
  * NFR-2 when Redis is down: transfers still work, and the unique constraint in PostgreSQL alone stops a
  * second one. This context has no Redis container; nothing listens on port 1.
  */
-@SpringBootTest(properties = {"spring.data.redis.host=localhost", "spring.data.redis.port=1"})
+@SpringBootTest(
+        properties = {"spring.data.redis.host=localhost", "spring.data.redis.port=1", "app.rate-limit.enabled=true"})
 class TransferWithoutRedisTests {
 
     @Autowired

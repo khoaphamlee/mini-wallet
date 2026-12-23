@@ -20,5 +20,6 @@
 | [0005](adr/0005-system-wallet.md) | Ví hệ thống cho tiền nạp vào, không khóa khi ghi |
 | [0006](adr/0006-self-issued-jwt.md) | Tự phát và kiểm tra JWT thay vì dùng Cognito/Keycloak (viết bằng tiếng Anh) |
 | [0007](adr/0007-redis-idempotency-with-database-fallback.md) | Idempotency trên Redis, vẫn chạy khi Redis sập nhờ ràng buộc trong PostgreSQL (viết bằng tiếng Anh) |
+| [0008](adr/0008-rate-limits-in-redis.md) | Rate limit bằng Bucket4j trên Redis, cho qua khi Redis sập (viết bằng tiếng Anh) |
 
 ADR mới: chép [adr/template.md](adr/template.md), đánh số tiếp theo. ADR đã chấp nhận thì không sửa nội dung; muốn đổi quyết định thì viết ADR mới và đánh dấu ADR cũ là "Bị thay thế bởi ADR xxxx".

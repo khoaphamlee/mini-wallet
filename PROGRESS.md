@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23, after release `v0.1.0`. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–8 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 9 (security) is next.
+**Status:** weeks 1–8 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 9 (security) is in progress.
 
 ## Milestones
 
@@ -42,9 +42,17 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#20] Frontend: transaction history screen and top-up flow (PR #42)
   - [x] [#21] Release `v0.1.0` (PR #43)
 
+### In progress
+
+- [ ] Week 9 — Security (GitHub milestone "Week 9 – Security")
+  - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008
+  - [ ] [#46] Audit log for logins and PIN changes
+  - [ ] [#47] Admin: view, lock and unlock wallets (US-11), needs #46
+  - [ ] [#48] Cross-access tests for every endpoint (NFR-6)
+  - [ ] [#49] OWASP Top 10 review and dependency scanning, last
+
 ### Not started
 
-- [ ] Week 9 — Security: rate limiting, audit log; cross-access tests, OWASP Top 10 review
 - [ ] Week 10 — Events and reconciliation: outbox, RabbitMQ, email on money received; nightly reconciliation; expire pending top-ups
 - [ ] Week 11 — Deployment and monitoring: Dockerfile, CD pipeline, VPS, HTTPS, domain; Prometheus, Grafana, alerts, backup
 - [ ] Week 12 — Measure and polish: k6 load test (add the results to `docs/performance.md`), README, demo GIF, runbook, tag `v1.0.0`
@@ -71,6 +79,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Rate limits (#45, ADR 0008)**
+
+- A new limited endpoint needs a constant in `RateLimit` and `@RateLimited` on the controller method. `Scope.USER` only works on endpoints that need a token.
+- Tests run without the limits (`src/test/resources/config/application.yaml`). `RateLimitApiTests`, `ClientIpTests` and `TransferWithoutRedisTests` turn them on. For a manual check with `spring-boot:test-run`, add `-Dspring-boot.run.arguments=--app.rate-limit.enabled=true`.
+- Bucket4j has no module for Spring Data Redis, so `RateLimiter` passes it the native Lettuce connection. Check this when Lettuce or Bucket4j gets a new major version.
+- Week 11: Caddy must be the only way to reach the port of the application, and must set `X-Forwarded-For` (its default).
 
 **Auth behaviour**
 
@@ -202,11 +217,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 259 backend tests passed after `v0.1.0`, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 275 backend tests passed with #45, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
-  - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
-  - Any logged-in user can look up phone numbers one by one and see which are registered. Masked names limit what they learn; add the lookup to the rate limits in week 9.
+  - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
+  - Any logged-in user can look up phone numbers one by one and see which are registered. Masked names limit what they learn, and the lookup is limited to 20 per minute per user (#45).
   - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
@@ -218,7 +233,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Create the GitHub issues and a milestone for week 9: rate limiting, audit log, cross-access tests, OWASP Top 10 review.
-2. Implement them one by one, each on its own branch from up-to-date `main`.
-3. Housekeeping when convenient: add `.gitattributes`.
-4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+1. Implement the week 9 issues in this order: #46, #47, #48, #49, each on its own branch from up-to-date `main`.
+2. Housekeeping when convenient: add `.gitattributes`.
+3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

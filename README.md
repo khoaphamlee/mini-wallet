@@ -22,7 +22,9 @@ It is a portfolio project built the way a production team would build it: requir
 - Transfer between wallets by phone number, with per-transaction and daily limits
 - Transaction history with filters and pagination
 
-**After MVP:** rate limiting, audit log, email notifications through RabbitMQ, nightly balance reconciliation, admin tools to lock and unlock wallets.
+**Since the MVP:** rate limits per user and per IP address, shared through Redis.
+
+**Planned:** audit log, email notifications through RabbitMQ, nightly balance reconciliation, admin tools to lock and unlock wallets.
 
 ## Engineering highlights
 

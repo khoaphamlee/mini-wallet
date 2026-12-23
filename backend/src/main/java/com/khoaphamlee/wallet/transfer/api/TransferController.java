@@ -2,6 +2,8 @@ package com.khoaphamlee.wallet.transfer.api;
 
 import com.khoaphamlee.wallet.common.idempotency.IdempotencyKey;
 import com.khoaphamlee.wallet.common.idempotency.IdempotencyService;
+import com.khoaphamlee.wallet.common.ratelimit.RateLimit;
+import com.khoaphamlee.wallet.common.ratelimit.RateLimited;
 import com.khoaphamlee.wallet.transfer.application.TransferCommand;
 import com.khoaphamlee.wallet.transfer.application.TransferService;
 import jakarta.validation.Valid;
@@ -34,6 +36,7 @@ public class TransferController {
      * code when it is missing.
      */
     @PostMapping
+    @RateLimited(RateLimit.TRANSFER)
     @ResponseStatus(HttpStatus.CREATED)
     public TransactionResponse create(
             @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey,

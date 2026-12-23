@@ -10,6 +10,12 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
 
+server:
+  # Take the client IP for the rate limits from X-Forwarded-For, but only if the request comes from a
+  # private address, where the reverse proxy is. The proxy must be the only way to reach this port.
+  # Other proxy addresses: SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES.
+  forward-headers-strategy: native
+
 app:
   jwt:
     secret: ${JWT_SECRET}

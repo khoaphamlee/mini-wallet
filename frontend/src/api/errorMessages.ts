@@ -17,7 +17,7 @@ const MESSAGES: Record<string, string> = {
   INSUFFICIENT_BALANCE: 'Số dư không đủ.',
   DAILY_LIMIT_EXCEEDED: 'Vượt hạn mức chuyển 50.000.000 ₫ mỗi ngày.',
   AMOUNT_OUT_OF_RANGE: 'Số tiền nằm ngoài giới hạn cho phép.',
-  RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
+  RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút.',
   SERVICE_BUSY: 'Hệ thống đang bận. Vui lòng thử lại.',
   NETWORK_ERROR: 'Không kết nối được máy chủ. Vui lòng thử lại.',
 }

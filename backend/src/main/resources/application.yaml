@@ -29,6 +29,8 @@ spring:
 
 server:
   shutdown: graceful
+  # Nothing is in front of the application, so ignore X-Forwarded-For. Production: application-prod.yaml.
+  forward-headers-strategy: none
 
 app:
   jwt:

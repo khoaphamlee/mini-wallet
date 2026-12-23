@@ -17,8 +17,14 @@
 	<properties>
 		<java.version>21</java.version>
 		<spotless.version>3.7.0</spotless.version>
+		<bucket4j.version>8.23.0</bucket4j.version>
 	</properties>
 	<dependencies>
+		<dependency>
+			<groupId>com.bucket4j</groupId>
+			<artifactId>bucket4j_jdk17-lettuce</artifactId>
+			<version>${bucket4j.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>

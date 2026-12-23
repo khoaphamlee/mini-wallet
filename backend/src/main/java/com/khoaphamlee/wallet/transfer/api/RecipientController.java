@@ -1,5 +1,7 @@
 package com.khoaphamlee.wallet.transfer.api;
 
+import com.khoaphamlee.wallet.common.ratelimit.RateLimit;
+import com.khoaphamlee.wallet.common.ratelimit.RateLimited;
 import com.khoaphamlee.wallet.transfer.application.RecipientService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +24,7 @@ public class RecipientController {
      * {@code " 84901234567"}. The phone number is stripped before it is checked, so that also works.
      */
     @GetMapping("/lookup")
+    @RateLimited(RateLimit.RECIPIENT_LOOKUP)
     public RecipientResponse lookup(@RequestParam String phone) {
         return RecipientResponse.from(recipientService.lookup(phone));
     }
