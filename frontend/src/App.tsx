@@ -2,7 +2,9 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { useLoggedIn } from './api/session'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
+import { PinPage } from './pages/PinPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { TransferPage } from './pages/TransferPage'
 
 /**
  * Sends the user to the right side when they log in or out. This is only for convenience: the data is
@@ -18,6 +20,8 @@ export function App() {
     <Routes>
       <Route element={<Only when={loggedIn} otherwise="/login" />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/pin" element={<PinPage />} />
+        <Route path="/transfer" element={<TransferPage />} />
       </Route>
       <Route element={<Only when={!loggedIn} otherwise="/" />}>
         <Route path="/login" element={<LoginPage />} />

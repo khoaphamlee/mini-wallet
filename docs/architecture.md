@@ -181,7 +181,7 @@ sequenceDiagram
 
 Lớp bảo vệ thứ hai: `UNIQUE (created_by, idempotency_key)` trên `transactions`. Nếu Redis mất dữ liệu, hoặc app sập sau khi commit nhưng trước khi kịp ghi `DONE`, lần gửi lại sẽ vi phạm ràng buộc này. Khi đó service đọc giao dịch đã có theo `(created_by, idempotency_key)` và trả lại nó, thay vì báo lỗi.
 
-Phía frontend: tạo `Idempotency-Key` một lần khi mở form, giữ nguyên khi người dùng bấm lại hoặc khi tự retry, tạo key mới sau khi giao dịch xong.
+Phía frontend: tạo `Idempotency-Key` khi người dùng xác nhận người nhận, số tiền và ghi chú. Giữ nguyên key khi bấm lại, nhập lại PIN, hoặc quay lại rồi xác nhận đúng nội dung cũ. Đổi nội dung thì tạo key mới. Khi chưa rõ kết quả (mất mạng, 409 `DUPLICATE_REQUEST`, lỗi 500), màn hình chỉ cho thử lại, không cho sửa thông tin, vì giao dịch có thể đã thành công.
 
 ## 6. Bảo mật
 

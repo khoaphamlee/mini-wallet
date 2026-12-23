@@ -22,17 +22,17 @@ type RequestOptions = {
   body?: object | (() => object)
   /** False for endpoints that work without a token, where 401 does not mean "token expired". */
   auth?: boolean
+  idempotencyKey?: string
 }
 
 /** Calls the API. If the access token has expired, gets a new one and tries once more. */
 export async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, auth = true } = options
-  const used = auth ? getTokens() : null
+  const used = options.auth === false ? null : getTokens()
 
-  let response = await send(method, path, body, used)
+  let response = await send(method, path, options, used)
   // A 401 comes before the backend does any work, so sending the same request again is safe.
   if (response.status === 401 && used) {
-    response = await send(method, path, body, await refresh(used))
+    response = await send(method, path, options, await refresh(used))
   }
 
   if (!response.ok) {
@@ -41,9 +41,11 @@ export async function request<T>(method: string, path: string, options: RequestO
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 
-async function send(method: string, path: string, body: RequestOptions['body'], tokens: Tokens | null) {
+async function send(method: string, path: string, options: RequestOptions, tokens: Tokens | null) {
+  const { body, idempotencyKey } = options
   const headers: Record<string, string> = {}
   if (body) headers['Content-Type'] = 'application/json'
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
   if (tokens) headers['Authorization'] = `Bearer ${tokens.accessToken}`
   try {
     return await fetch(`/api/v1${path}`, {
@@ -78,7 +80,7 @@ function refresh(used: Tokens): Promise<Tokens> {
 }
 
 async function callRefresh(used: Tokens): Promise<Tokens> {
-  const response = await send('POST', '/auth/refresh', { refreshToken: used.refreshToken }, null)
+  const response = await send('POST', '/auth/refresh', { body: { refreshToken: used.refreshToken } }, null)
   if (!response.ok) {
     // Only 401 means that the session is over. After a 503 the same refresh token still works.
     if (response.status === 401 && getTokens() === used) setTokens(null)

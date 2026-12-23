@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router'
 import { register } from '../api/auth'
 import { ApiError } from '../api/client'
-import { errorMessage } from '../api/errorMessages'
+import { ErrorAlert } from './ErrorAlert'
 import { TextField } from './TextField'
 import { useSubmit } from './useSubmit'
 
@@ -36,11 +36,7 @@ export function RegisterPage() {
   return (
     <main className="card">
       <h1>Đăng ký</h1>
-      {error !== null && (
-        <p className="alert" role="alert">
-          {errorMessage(error)}
-        </p>
-      )}
+      <ErrorAlert error={error} />
       <form onSubmit={onSubmit}>
         <TextField label="Họ tên" name="fullName" autoComplete="name" maxLength={100} required error={fieldError('fullName')} />
         <TextField label="Số điện thoại" name="phone" type="tel" autoComplete="tel" required error={fieldError('phone')} />

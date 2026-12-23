@@ -33,6 +33,11 @@ export async function logout(): Promise<void> {
   }
 }
 
+/** @param currentPin null when the user has no PIN yet */
+export function setPin(currentPin: string | null, newPin: string): Promise<void> {
+  return request('PUT', '/users/me/pin', { body: { currentPin, newPin } })
+}
+
 export function getCurrentUser(): Promise<User> {
   return request('GET', '/users/me')
 }
