@@ -28,12 +28,11 @@ class RateLimitInterceptor implements HandlerInterceptor {
             RateLimited rateLimited = method.getMethodAnnotation(RateLimited.class);
             if (rateLimited != null) {
                 RateLimit limit = rateLimited.value();
-                String client =
-                        switch (limit.scope()) {
-                            case IP -> network(request.getRemoteAddr());
-                            // The name of the principal is the subject of the token, the user id.
-                            case USER -> request.getUserPrincipal().getName();
-                        };
+                String client = switch (limit.scope()) {
+                    case IP -> network(request.getRemoteAddr());
+                    // The name of the principal is the subject of the token, the user id.
+                    case USER -> request.getUserPrincipal().getName();
+                };
                 rateLimiter.check(limit, client);
             }
         }

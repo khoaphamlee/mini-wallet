@@ -410,10 +410,11 @@ class TransferApiTests {
                 Future<ResultActions> response =
                         executor.submit(() -> transfer(json(recipient.getPhone(), 30_000, null, PIN)));
 
-                assertThat(response).succeedsWithin(Duration.ofSeconds(10)).satisfies(result -> result.andExpect(
-                                status().isServiceUnavailable())
-                        .andExpect(jsonPath("$.code").value("SERVICE_BUSY"))
-                        .andExpect(jsonPath("$.traceId").isNotEmpty()));
+                assertThat(response)
+                        .succeedsWithin(Duration.ofSeconds(10))
+                        .satisfies(result -> result.andExpect(status().isServiceUnavailable())
+                                .andExpect(jsonPath("$.code").value("SERVICE_BUSY"))
+                                .andExpect(jsonPath("$.traceId").isNotEmpty()));
             });
         }
 

@@ -94,8 +94,9 @@ class CrossAccessTests {
             Map.entry(
                     "GET /api/v1/transactions/{id}",
                     Endpoint.user(404, t -> get("/api/v1/transactions/{id}", t.victimTransfer))),
-            Map.entry("GET /api/v1/recipients/lookup", Endpoint.user(200, t -> get("/api/v1/recipients/lookup")
-                    .param("phone", t.victim.getPhone()))),
+            Map.entry(
+                    "GET /api/v1/recipients/lookup",
+                    Endpoint.user(200, t -> get("/api/v1/recipients/lookup").param("phone", t.victim.getPhone()))),
             Map.entry(
                     "PUT /api/v1/users/me/pin",
                     Endpoint.user(204, t -> json(put("/api/v1/users/me/pin"), """
@@ -106,16 +107,23 @@ class CrossAccessTests {
                     Endpoint.user(204, t -> json(post("/api/v1/auth/logout"), """
                             {"refreshToken": "%s"}
                             """.formatted(t.victimRefreshToken)))),
-            Map.entry("POST /api/v1/topups", Endpoint.user(201, t -> json(
-                            post("/api/v1/topups"), """
+            Map.entry(
+                    "POST /api/v1/topups",
+                    Endpoint.user(
+                            201,
+                            t -> json(post("/api/v1/topups"), """
                             {"userId": "%s", "walletId": "%s", "amount": 50000}
                             """.formatted(t.victim.getId(), t.victimWallet))
-                    .header("Idempotency-Key", t.victimTopupKey))),
-            Map.entry("POST /api/v1/transfers", Endpoint.user(201, t -> json(post("/api/v1/transfers"), """
+                                    .header("Idempotency-Key", t.victimTopupKey))),
+            Map.entry(
+                    "POST /api/v1/transfers",
+                    Endpoint.user(
+                            201,
+                            t -> json(post("/api/v1/transfers"), """
                             {"userId": "%s", "fromWalletId": "%s", "toPhone": "%s", "amount": 1000, "pin": "%s"}
                             """.formatted(
-                                    t.victim.getId(), t.victimWallet, t.friend.getPhone(), PIN))
-                    .header("Idempotency-Key", t.victimTransferKey)))));
+                                                    t.victim.getId(), t.victimWallet, t.friend.getPhone(), PIN))
+                                    .header("Idempotency-Key", t.victimTransferKey)))));
 
     @Autowired
     private WebApplicationContext context;

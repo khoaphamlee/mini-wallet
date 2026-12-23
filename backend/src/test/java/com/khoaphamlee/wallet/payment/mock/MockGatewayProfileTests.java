@@ -27,23 +27,25 @@ class MockGatewayProfileTests {
 
     @Test
     void doesNotExistInProd() {
-        withProfiles("prod").run(context -> assertThat(context)
-                .hasNotFailed()
-                .doesNotHaveBean(PaymentGateway.class)
-                .doesNotHaveBean(MockGatewayController.class)
-                .doesNotHaveBean(MockCallbackController.class)
-                .doesNotHaveBean(MockCallbackSender.class)
-                .doesNotHaveBean(MockGatewaySigner.class)
-                .doesNotHaveBean(MockGatewayProperties.class));
+        withProfiles("prod")
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .doesNotHaveBean(PaymentGateway.class)
+                        .doesNotHaveBean(MockGatewayController.class)
+                        .doesNotHaveBean(MockCallbackController.class)
+                        .doesNotHaveBean(MockCallbackSender.class)
+                        .doesNotHaveBean(MockGatewaySigner.class)
+                        .doesNotHaveBean(MockGatewayProperties.class));
     }
 
     @Test
     void existsWhenDemoIsAddedToProd() {
-        withProfiles("prod", "demo").run(context -> assertThat(context)
-                .hasNotFailed()
-                .hasSingleBean(PaymentGateway.class)
-                .hasSingleBean(MockGatewayController.class)
-                .hasSingleBean(MockCallbackController.class));
+        withProfiles("prod", "demo")
+                .run(context -> assertThat(context)
+                        .hasNotFailed()
+                        .hasSingleBean(PaymentGateway.class)
+                        .hasSingleBean(MockGatewayController.class)
+                        .hasSingleBean(MockCallbackController.class));
     }
 
     private ApplicationContextRunner withProfiles(String... profiles) {

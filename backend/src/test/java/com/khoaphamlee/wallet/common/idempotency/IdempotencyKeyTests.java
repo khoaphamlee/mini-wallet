@@ -28,7 +28,8 @@ class IdempotencyKeyTests {
     @ValueSource(strings = {"", " ", "abc", "1-1-1-1-1", "11111111-2222-3333-4444-55555555555g"})
     void rejectsMissingOrMalformedKeys(String header) {
         assertThatThrownBy(() -> IdempotencyKey.parse(header))
-                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.errorCode())
-                        .isEqualTo(ErrorCode.IDEMPOTENCY_KEY_REQUIRED));
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.IDEMPOTENCY_KEY_REQUIRED));
     }
 }

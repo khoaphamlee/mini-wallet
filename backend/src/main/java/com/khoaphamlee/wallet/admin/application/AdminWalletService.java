@@ -46,11 +46,10 @@ public class AdminWalletService {
     @Transactional
     public AdminWallet changeStatus(UUID adminId, UUID walletId, WalletStatus status, String reason) {
         if (walletService.changeStatus(walletId, status)) {
-            AuditAction action =
-                    switch (status) {
-                        case LOCKED -> AuditAction.WALLET_LOCKED;
-                        case ACTIVE -> AuditAction.WALLET_UNLOCKED;
-                    };
+            AuditAction action = switch (status) {
+                case LOCKED -> AuditAction.WALLET_LOCKED;
+                case ACTIVE -> AuditAction.WALLET_UNLOCKED;
+            };
             auditService.record(action, adminId, AuditTarget.wallet(walletId), Map.of("reason", reason));
         }
         return withOwner(walletService.getCustomerWallet(walletId));
