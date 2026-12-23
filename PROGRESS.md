@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #20. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #21. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–7 of the 12-week plan are done. Week 8 (history and MVP release) is in progress: #19 and #20 are done, the release (#21) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–8 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 9 (security) is next.
 
 ## Milestones
 
@@ -37,13 +37,10 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#16] Concurrency test: 100 parallel transfers (NFR-1) (PR #38)
   - [x] [#17] Frontend: project setup and login page (PR #39)
   - [x] [#18] Frontend: home and transfer screens (PR #40)
-
-### In progress
-
-- [ ] Week 8 — History and MVP release
+- [x] Week 8 — History and MVP release
   - [x] [#19] Transaction history API with filters and pagination (US-10) (PR #41)
-  - [x] [#20] Frontend: transaction history screen and top-up flow
-  - [ ] [#21] Release `v0.1.0`
+  - [x] [#20] Frontend: transaction history screen and top-up flow (PR #42)
+  - [x] [#21] Release `v0.1.0`
 
 ### Not started
 
@@ -198,12 +195,14 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Process**
 
+- Releases: set the version in `backend/pom.xml`, `frontend/package.json` and `docs/openapi.yaml`, add a section to `CHANGELOG.md`, merge the pull request, then tag the merged commit on `main` once its CI is green. The GitHub release uses the changelog section as notes.
 - Code, comments, commits, PRs, issues, README and new files in `docs/` are in English. Existing design docs (PRD, architecture, database, ADR 0001–0005) stay in Vietnamese.
 - One branch per issue (`feat/...`, `fix/...`, `chore/...`, `docs/...`), Conventional Commits, PR with the template and `Closes #n`, squash merge.
 
 ## Bugs, failing tests, open items
 
 - **Failing tests:** none known. All 249 backend tests passed with #19, and all 62 frontend tests with #20.
+- **Known bugs:** `POST /auth/register` returns 500 instead of 400 for a password longer than 72 UTF-8 bytes (`@Size` counts characters, BCrypt bytes) and for a full name with a NUL character. Reproduced on 2026-12-23, listed in `CHANGELOG.md`. Suggested branch: `fix/registration-validation`, failing tests first.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -219,8 +218,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #20 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b chore/release-v0.1.0`.
-2. Implement **#21**: release `v0.1.0`, the MVP.
-3. Then week 9: rate limiting, audit log, security review.
+1. Finish the release if `gh release view v0.1.0` finds nothing: after the pull request is merged and CI on `main` is green, tag that commit `v0.1.0`, create the GitHub release and close #21.
+2. Fix the known registration bugs (see above).
+3. Week 9: rate limiting, audit log, cross-access tests, OWASP Top 10 review. Create the GitHub issues first.
 4. Housekeeping when convenient: add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

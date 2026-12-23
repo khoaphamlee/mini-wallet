@@ -2,11 +2,15 @@
 
 [![CI](https://github.com/khoaphamlee/mini-wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/khoaphamlee/mini-wallet/actions/workflows/ci.yml)
 
-An e-wallet backend that keeps every balance correct under concurrent requests, client retries and network failures. Users top up their wallet, send money to each other by phone number and review a clear transaction history.
+An e-wallet, with a Spring Boot API and a React web app, that keeps every balance correct under concurrent requests, client retries and network failures. Users top up their wallet, send money to each other by phone number and review a clear transaction history.
 
 It is a portfolio project built the way a production team would build it: requirements and design documents first, architecture decision records, migrations, automated tests and CI on every pull request.
 
-> **Status:** in development. The API and the web frontend work for registration, login, top-ups with a mock gateway, transfers and the transaction history. The MVP is planned for January 2027.
+> **Status:** the MVP ([`v0.1.0`](CHANGELOG.md)) is complete and runs locally. Next: security hardening, events and reconciliation, then deployment.
+
+| Home | Transfer | History |
+| --- | --- | --- |
+| <img src="docs/images/home.jpg" width="250" alt="Home screen with the balance and links to transfer, top up and history"> | <img src="docs/images/transfer.jpg" width="250" alt="Confirmation of a transfer with the recipient's masked name, amount, note and PIN field"> | <img src="docs/images/history.jpg" width="250" alt="Transaction history with filters for type, status and dates"> |
 
 ## Features
 
@@ -56,6 +60,13 @@ npm run dev
 
 Flyway applies the database migrations when the application starts.
 
+### Try it out
+
+1. Open http://localhost:5173 and register two users. Any Vietnamese mobile number works, for example `0901234567` and `0907654321`; nothing is sent to it.
+2. Log in as the first user, choose "Nạp tiền" (top up) and enter `500.000`. On the page of the mock gateway choose "Pay successfully", then go back to the first tab.
+3. Set a PIN ("Đặt mã PIN"), then choose "Chuyển tiền" (transfer) and send money to the second user's phone number.
+4. "Lịch sử giao dịch" (history) shows both transactions.
+
 ### Running the tests
 
 ```bash
@@ -77,19 +88,22 @@ mini-wallet/
 ├── backend/              Spring Boot application
 ├── frontend/             React application
 ├── docs/                 Requirements, design documents and ADRs
+├── CHANGELOG.md          What changed in each release
 ├── docker-compose.yml    PostgreSQL and Redis for local development
 └── .github/              CI workflow and pull request template
 ```
 
 ## Documentation
 
-The design documents are written in Vietnamese.
+The design documents are written in Vietnamese; newer documents are in English.
 
 - [Product requirements](docs/PRD.md)
 - [Architecture](docs/architecture.md)
 - [Database design](docs/database.md) and [ERD](docs/erd.png)
 - [API specification (OpenAPI)](docs/openapi.yaml)
 - [Architecture decision records](docs/adr/)
+- [Performance notes](docs/performance.md)
+- [Changelog](CHANGELOG.md)
 
 ## Conventions
 
