@@ -107,7 +107,7 @@ services:
   # protected by PostgreSQL if they are lost (ADR 0007).
   redis:
     <<: *defaults
-    image: redis:7-alpine
+    image: redis:8-alpine
     command: ["sh", "-c", "exec redis-server --save '' --requirepass \"$$REDIS_PASSWORD\""]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?}
