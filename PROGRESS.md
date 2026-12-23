@@ -55,7 +55,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 - [ ] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
   - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09) (PR #65)
   - [x] [#60] Nightly balance reconciliation (US-12)
-  - [ ] [#61] Outbox: save events with the money
+  - [x] [#61] Outbox: save events with the money
   - [ ] [#62] Outbox relay: publish events to RabbitMQ
   - [ ] [#63] Email when money is received
 
@@ -216,6 +216,12 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Module `reconciliation` reads the tables of other modules with SQL, an exception to the module rules (see `docs/architecture.md`). Each check is one statement, so it sees one moment and a transfer in progress causes no false alarm.
 - `spring.task.scheduling.pool.size` is the number of jobs. Raise it with every new job.
 - `ReconciliationJobTests` has its own database, because other tests change balances directly.
+
+**Events**
+
+- `OutboxService.append` is `MANDATORY`, like `LedgerService.record`: money and event are saved together. If the event cannot be saved, the money does not move.
+- The payload records `TransferSucceeded` and `TopupSucceeded` belong to the modules that publish them. Their field names and `TYPE` are a contract: add fields, never rename them.
+- Events contain ids of users, not email, phone number or name. The note of a transfer is included.
 
 **Transaction history behaviour**
 

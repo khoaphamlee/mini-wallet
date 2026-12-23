@@ -4,6 +4,7 @@ import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.ledger.application.LedgerLine;
 import com.khoaphamlee.wallet.ledger.application.LedgerService;
+import com.khoaphamlee.wallet.outbox.application.OutboxService;
 import com.khoaphamlee.wallet.payment.domain.PaymentOrder;
 import com.khoaphamlee.wallet.payment.domain.PaymentResult;
 import com.khoaphamlee.wallet.payment.infra.PaymentOrderRepository;
@@ -29,6 +30,7 @@ public class PaymentCallbackService {
     private final TransactionService transactionService;
     private final WalletService walletService;
     private final LedgerService ledgerService;
+    private final OutboxService outboxService;
     private final Clock clock;
 
     public PaymentCallbackService(
@@ -36,17 +38,19 @@ public class PaymentCallbackService {
             TransactionService transactionService,
             WalletService walletService,
             LedgerService ledgerService,
+            OutboxService outboxService,
             Clock clock) {
         this.orders = orders;
         this.transactionService = transactionService;
         this.walletService = walletService;
         this.ledgerService = ledgerService;
+        this.outboxService = outboxService;
         this.clock = clock;
     }
 
     /**
-     * Applies a callback whose signature was already checked. The order, transaction, balance and
-     * ledger change together or not at all.
+     * Applies a callback whose signature was already checked. The order, transaction, balance,
+     * ledger and event are saved together or not at all.
      *
      * <p>Gateways may send a callback several times, even at the same moment. The first one locks the
      * order row; the others wait, then see that the order is no longer {@code CREATED} and do nothing.
@@ -126,6 +130,15 @@ public class PaymentCallbackService {
                 List.of(
                         LedgerLine.forSystem(transaction.fromWalletId(), -order.getAmount()),
                         LedgerLine.forCustomer(transaction.toWalletId(), order.getAmount(), balanceAfter.getAsLong())));
+        outboxService.append(
+                TopupSucceeded.TYPE,
+                transaction.id(),
+                new TopupSucceeded(
+                        transaction.id(),
+                        transaction.referenceCode(),
+                        walletService.getOwnerId(transaction.toWalletId()),
+                        order.getAmount(),
+                        clock.instant()));
         log.info("Top-up succeeded for order {}", order.getId());
     }
 }

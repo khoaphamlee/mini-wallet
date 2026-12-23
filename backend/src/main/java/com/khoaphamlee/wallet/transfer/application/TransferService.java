@@ -8,6 +8,7 @@ import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.ledger.application.LedgerLine;
 import com.khoaphamlee.wallet.ledger.application.LedgerService;
+import com.khoaphamlee.wallet.outbox.application.OutboxService;
 import com.khoaphamlee.wallet.transaction.application.NewTransfer;
 import com.khoaphamlee.wallet.transaction.application.TransactionService;
 import com.khoaphamlee.wallet.transaction.application.TransactionSummary;
@@ -30,6 +31,7 @@ public class TransferService {
     private final WalletService walletService;
     private final TransactionService transactionService;
     private final LedgerService ledgerService;
+    private final OutboxService outboxService;
     private final TransactionTemplate transactionTemplate;
 
     public TransferService(
@@ -38,12 +40,14 @@ public class TransferService {
             WalletService walletService,
             TransactionService transactionService,
             LedgerService ledgerService,
+            OutboxService outboxService,
             TransactionTemplate transactionTemplate) {
         this.pinService = pinService;
         this.userService = userService;
         this.walletService = walletService;
         this.transactionService = transactionService;
         this.ledgerService = ledgerService;
+        this.outboxService = outboxService;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -89,7 +93,7 @@ public class TransferService {
         }
     }
 
-    /** One database transaction: balances, transaction row and ledger are saved together, or not at all. */
+    /** One database transaction: balances, transaction, ledger and event are saved together, or not at all. */
     private TransferResult moveMoney(NewTransfer transfer, UserSummary recipient) {
         long amount = transfer.amount();
         TransferBalances balances = walletService.transfer(transfer.fromWalletId(), transfer.toWalletId(), amount);
@@ -105,6 +109,17 @@ public class TransferService {
                 List.of(
                         LedgerLine.forCustomer(transfer.fromWalletId(), -amount, balances.sender()),
                         LedgerLine.forCustomer(transfer.toWalletId(), amount, balances.recipient())));
+        outboxService.append(
+                TransferSucceeded.TYPE,
+                transaction.id(),
+                new TransferSucceeded(
+                        transaction.id(),
+                        transaction.referenceCode(),
+                        transfer.createdBy(),
+                        recipient.id(),
+                        amount,
+                        transaction.note(),
+                        transaction.createdAt()));
         return new TransferResult(transaction, balances.sender(), Recipient.from(recipient));
     }
 
