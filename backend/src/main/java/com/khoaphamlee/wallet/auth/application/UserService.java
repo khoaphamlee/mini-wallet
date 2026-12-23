@@ -39,12 +39,32 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public Optional<UserSummary> findActiveByPhone(String phone) {
-        String normalizedPhone;
+        return users.findByPhoneAndStatus(normalizePhone(phone), UserStatus.ACTIVE)
+                .map(UserSummary::from);
+    }
+
+    /**
+     * Returns the phone number in the {@code +84} form that is stored for every user.
+     *
+     * @throws BusinessException {@code VALIDATION_ERROR} if this is not a Vietnamese mobile number
+     */
+    public String normalizePhone(String phone) {
         try {
-            normalizedPhone = PhoneNumber.normalize(phone);
+            return PhoneNumber.normalize(phone);
         } catch (IllegalArgumentException ex) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, "phone must be a Vietnamese mobile number");
         }
-        return users.findByPhoneAndStatus(normalizedPhone, UserStatus.ACTIVE).map(UserSummary::from);
+    }
+
+    /**
+     * Returns a user in any status, for showing who took part in a past transaction.
+     *
+     * @throws IllegalStateException if the user does not exist: callers pass an id from a foreign key
+     */
+    @Transactional(readOnly = true)
+    public UserSummary getSummary(UUID userId) {
+        return users.findById(userId)
+                .map(UserSummary::from)
+                .orElseThrow(() -> new IllegalStateException("User " + userId + " does not exist"));
     }
 }

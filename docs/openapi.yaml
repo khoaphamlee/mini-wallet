@@ -293,6 +293,12 @@ paths:
       description: |
         Locks both wallets in ascending id order, checks balance and daily limit, then writes the
         transaction, two ledger entries and an outbox event in one database transaction.
+
+        Sending the same `Idempotency-Key` and content again returns the original transfer with 201. The
+        PIN is not checked again in that case. A request that failed saves nothing, so the same key can be
+        used again after fixing the problem.
+
+        A locked sender or recipient wallet returns 403 `WALLET_LOCKED`.
       operationId: createTransfer
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -753,6 +759,7 @@ components:
         note:
           type: string
           maxLength: 100
+          description: A single line without control characters. Spaces at both ends are removed.
           example: Tien an trua
         pin:
           type: string

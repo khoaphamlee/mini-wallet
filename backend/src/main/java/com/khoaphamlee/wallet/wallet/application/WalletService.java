@@ -5,6 +5,7 @@ import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
 import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
 import com.khoaphamlee.wallet.wallet.infra.WalletRepository;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -72,6 +73,20 @@ public class WalletService {
         return wallets.existsByUserIdAndStatus(userId, WalletStatus.ACTIVE);
     }
 
+    /** The id of the user's wallet, whatever its status. Empty if the user has no wallet. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> findWalletId(UUID userId) {
+        return wallets.findByUserId(userId).map(Wallet::getId);
+    }
+
+    /** @throws IllegalStateException if the wallet does not exist or is a system wallet */
+    @Transactional(readOnly = true)
+    public UUID getOwnerId(UUID walletId) {
+        return wallets.findById(walletId)
+                .map(Wallet::getUserId)
+                .orElseThrow(() -> new IllegalStateException("Wallet " + walletId + " has no owner"));
+    }
+
     /** The system wallet that funds top-ups. Only its id is needed: its row is never locked (ADR 0005). */
     @Transactional(readOnly = true)
     public UUID getSystemTopupWalletId() {
@@ -92,12 +107,52 @@ public class WalletService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public OptionalLong creditIfActive(UUID walletId, long amount) {
-        Wallet wallet = wallets.findByIdForUpdate(walletId)
-                .orElseThrow(() -> new IllegalStateException("Wallet " + walletId + " does not exist"));
+        Wallet wallet = lock(walletId);
         if (wallet.getStatus() == WalletStatus.LOCKED) {
             return OptionalLong.empty();
         }
         wallet.credit(amount);
         return OptionalLong.of(wallet.getBalance());
+    }
+
+    /**
+     * Locks both wallet rows and moves money between them, inside the caller's transaction. The locks
+     * are held until that transaction ends, so the returned balances stay correct for the ledger.
+     *
+     * <p>The wallet with the smaller id is always locked first, whoever is sending (ADR 0003). If each
+     * transfer locked its sender first, A paying B and B paying A at the same time could each hold one
+     * wallet and wait forever for the other: a deadlock.
+     *
+     * <p>Status and balance are checked only after locking, because both can change while waiting.
+     *
+     * @throws BusinessException {@code WALLET_LOCKED} (BR-08) or {@code INSUFFICIENT_BALANCE} (BR-02).
+     *     The caller's transaction must then roll back.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public TransferBalances transfer(UUID fromWalletId, UUID toWalletId, long amount) {
+        // Compared as text, which gives the same order as PostgreSQL. UUID.compareTo does not, so SQL
+        // that locks wallets with ORDER BY id could otherwise use a different order than this method.
+        boolean senderFirst = fromWalletId.toString().compareTo(toWalletId.toString()) < 0;
+        Wallet first = lock(senderFirst ? fromWalletId : toWalletId);
+        Wallet second = lock(senderFirst ? toWalletId : fromWalletId);
+        Wallet from = senderFirst ? first : second;
+        Wallet to = senderFirst ? second : first;
+
+        requireActive(from, "Your wallet is locked");
+        requireActive(to, "The recipient's wallet is locked");
+        from.debit(amount);
+        to.credit(amount);
+        return new TransferBalances(from.getBalance(), to.getBalance());
+    }
+
+    private Wallet lock(UUID walletId) {
+        return wallets.findByIdForUpdate(walletId)
+                .orElseThrow(() -> new IllegalStateException("Wallet " + walletId + " does not exist"));
+    }
+
+    private static void requireActive(Wallet wallet, String detail) {
+        if (wallet.getStatus() == WalletStatus.LOCKED) {
+            throw new BusinessException(ErrorCode.WALLET_LOCKED, detail);
+        }
     }
 }

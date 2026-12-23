@@ -1,5 +1,7 @@
 package com.khoaphamlee.wallet.wallet.domain;
 
+import com.khoaphamlee.wallet.common.error.BusinessException;
+import com.khoaphamlee.wallet.common.error.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -58,7 +60,7 @@ public class Wallet {
     private WalletStatus status;
 
     /**
-     * Optimistic locking for rare updates, such as an admin locking the wallet. Transfers will use
+     * Optimistic locking for rare updates, such as an admin locking the wallet. Balance changes use
      * pessimistic row locks instead (ADR 0003).
      */
     @Version
@@ -97,6 +99,22 @@ public class Wallet {
             throw new IllegalArgumentException("Credit amount must be positive, got " + amount);
         }
         balance = Math.addExact(balance, amount);
+    }
+
+    /**
+     * Takes money out. Call it only while holding the row lock, or two debits could both see enough
+     * money and spend it twice.
+     *
+     * @throws BusinessException {@code INSUFFICIENT_BALANCE} (BR-02)
+     */
+    public void debit(long amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Debit amount must be positive, got " + amount);
+        }
+        if (balance < amount) {
+            throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE);
+        }
+        balance -= amount;
     }
 
     @PrePersist

@@ -3,7 +3,6 @@ package com.khoaphamlee.wallet.transfer.application;
 import com.khoaphamlee.wallet.auth.application.UserService;
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
-import com.khoaphamlee.wallet.transfer.domain.NameMask;
 import com.khoaphamlee.wallet.wallet.application.WalletService;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +29,7 @@ public class RecipientService {
         return userService
                 .findActiveByPhone(phone)
                 .filter(user -> walletService.hasActiveWallet(user.id()))
-                .map(user -> new Recipient(user.phone(), NameMask.mask(user.fullName())))
+                .map(Recipient::from)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RECIPIENT_NOT_FOUND));
     }
 }

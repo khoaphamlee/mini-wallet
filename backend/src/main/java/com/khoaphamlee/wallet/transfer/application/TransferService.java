@@ -1,0 +1,131 @@
+package com.khoaphamlee.wallet.transfer.application;
+
+import com.khoaphamlee.wallet.auth.application.PinService;
+import com.khoaphamlee.wallet.auth.application.UserService;
+import com.khoaphamlee.wallet.auth.application.UserSummary;
+import com.khoaphamlee.wallet.common.crypto.Hashing;
+import com.khoaphamlee.wallet.common.error.BusinessException;
+import com.khoaphamlee.wallet.common.error.ErrorCode;
+import com.khoaphamlee.wallet.ledger.application.LedgerLine;
+import com.khoaphamlee.wallet.ledger.application.LedgerService;
+import com.khoaphamlee.wallet.transaction.application.NewTransfer;
+import com.khoaphamlee.wallet.transaction.application.TransactionService;
+import com.khoaphamlee.wallet.transaction.application.TransactionSummary;
+import com.khoaphamlee.wallet.wallet.application.TransferBalances;
+import com.khoaphamlee.wallet.wallet.application.WalletService;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Moves money from one customer to another (US-08, ADR 0003). */
+@Service
+public class TransferService {
+
+    private final PinService pinService;
+    private final UserService userService;
+    private final WalletService walletService;
+    private final TransactionService transactionService;
+    private final LedgerService ledgerService;
+    private final TransactionTemplate transactionTemplate;
+
+    public TransferService(
+            PinService pinService,
+            UserService userService,
+            WalletService walletService,
+            TransactionService transactionService,
+            LedgerService ledgerService,
+            TransactionTemplate transactionTemplate) {
+        this.pinService = pinService;
+        this.userService = userService;
+        this.walletService = walletService;
+        this.transactionService = transactionService;
+        this.ledgerService = ledgerService;
+        this.transactionTemplate = transactionTemplate;
+    }
+
+    /**
+     * Transfers money, or returns the original result if this key was already used for the same request.
+     *
+     * <p>This method is deliberately not {@code @Transactional}. The PIN check is slow on purpose, so it
+     * must finish before the wallets are locked, and it commits its own counter. After a failure, looking
+     * for an existing transfer needs a new transaction. {@link TransactionTemplate} covers only
+     * {@link #moveMoney}.
+     *
+     * @throws BusinessException the reason why no money was moved
+     */
+    public TransferResult transfer(TransferCommand command) {
+        // The range from BR-04 comes with the transfer limits (#14).
+        if (command.amount() <= 0) {
+            throw new BusinessException(ErrorCode.AMOUNT_OUT_OF_RANGE, "Transfer amount must be positive");
+        }
+        UUID senderId = command.senderId();
+        String toPhone = userService.normalizePhone(command.toPhone());
+        String note = command.note() == null || command.note().isBlank()
+                ? null
+                : command.note().strip();
+        String requestHash = requestHash(toPhone, command.amount(), note);
+
+        Optional<TransferResult> existing = findExisting(senderId, command.idempotencyKey(), requestHash);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        pinService.verify(senderId, command.pin());
+        UserSummary recipient = userService.findActiveByPhone(toPhone).orElseThrow(TransferService::recipientNotFound);
+        if (recipient.id().equals(senderId)) {
+            throw new BusinessException(ErrorCode.SELF_TRANSFER_NOT_ALLOWED);
+        }
+        UUID fromWalletId = walletService.getActiveWalletId(senderId);
+        UUID toWalletId = walletService.findWalletId(recipient.id()).orElseThrow(TransferService::recipientNotFound);
+        NewTransfer transfer = new NewTransfer(
+                fromWalletId, toWalletId, command.amount(), note, senderId, command.idempotencyKey(), requestHash);
+
+        try {
+            return transactionTemplate.execute(status -> moveMoney(transfer, recipient));
+        } catch (BusinessException | DataIntegrityViolationException ex) {
+            // The same request may have succeeded while this one waited for the wallet locks. It may even
+            // have used up the balance, so INSUFFICIENT_BALANCE would be the wrong answer here. UNIQUE
+            // (created_by, idempotency_key) stops a second transfer; return the first one instead.
+            return findExisting(senderId, command.idempotencyKey(), requestHash).orElseThrow(() -> ex);
+        }
+    }
+
+    /** One database transaction: balances, transaction row and ledger are saved together, or not at all. */
+    private TransferResult moveMoney(NewTransfer transfer, UserSummary recipient) {
+        long amount = transfer.amount();
+        TransferBalances balances = walletService.transfer(transfer.fromWalletId(), transfer.toWalletId(), amount);
+        TransactionSummary transaction = transactionService.createTransfer(transfer);
+        ledgerService.record(
+                transaction.id(),
+                List.of(
+                        LedgerLine.forCustomer(transfer.fromWalletId(), -amount, balances.sender()),
+                        LedgerLine.forCustomer(transfer.toWalletId(), amount, balances.recipient())));
+        return new TransferResult(transaction, balances.sender(), Recipient.from(recipient));
+    }
+
+    /** Built from saved data, so a repeated request gets the same answer as the first one. */
+    private Optional<TransferResult> findExisting(UUID senderId, UUID idempotencyKey, String requestHash) {
+        return transactionService
+                .findByIdempotencyKey(senderId, idempotencyKey, requestHash)
+                .map(transaction -> new TransferResult(
+                        transaction,
+                        ledgerService.getBalanceAfter(transaction.id(), transaction.fromWalletId()),
+                        Recipient.from(userService.getSummary(walletService.getOwnerId(transaction.toWalletId())))));
+    }
+
+    /**
+     * The TRANSFER prefix keeps this hash different from a top-up with the same key. The note comes last
+     * because it is free text and may contain the separator. The PIN is left out: it is a secret, and a
+     * client may retry with a corrected one.
+     */
+    private static String requestHash(String toPhone, long amount, String note) {
+        return Hashing.sha256Hex("TRANSFER|" + toPhone + "|" + amount + "|" + (note == null ? "" : note));
+    }
+
+    private static BusinessException recipientNotFound() {
+        return new BusinessException(ErrorCode.RECIPIENT_NOT_FOUND);
+    }
+}

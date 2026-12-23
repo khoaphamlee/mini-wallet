@@ -7,6 +7,10 @@ spring:
     deserialization:
       # Money is a whole number of dong. By default Jackson silently reads 10000.5 as 10000.
       accept-float-as-int: false
+  datasource:
+    hikari:
+      # ADR 0003: no statement waits longer than this for a lock. The API then returns 503 SERVICE_BUSY.
+      connection-init-sql: SET lock_timeout = '3s'
   jpa:
     open-in-view: false
     hibernate:
