@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #13. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #14. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–5 of the 12-week plan are done. Week 6 (transfers) is in progress: #11 to #13 are done, #14 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -27,14 +27,11 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#8] Ledger service: double-entry entries (NFR-7) (PR #29)
   - [x] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06) (PR #31)
   - [x] [#10] Top-up: HMAC-signed callback credits the wallet (US-06) (PR #32)
-
-### In progress
-
-- [ ] Week 6 — Transfer
+- [x] Week 6 — Transfer
   - [x] [#11] Set and change transaction PIN (US-04), including `GET /users/me` (PR #33)
   - [x] [#12] Recipient lookup by phone (US-07) (PR #34)
-  - [x] [#13] Transfer with ordered pessimistic locks (US-08)
-  - [ ] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
+  - [x] [#13] Transfer with ordered pessimistic locks (US-08) (PR #35)
+  - [x] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
 
 ### Not started
 
@@ -103,7 +100,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Transfer behaviour**
 
-- `TransferService.transfer` is not `@Transactional`. Order: positive amount, valid phone, existing transfer with this key, PIN, recipient, not self, sender wallet. Then `TransactionTemplate` covers only `moveMoney`: both balances, the transaction row and two ledger entries.
+- `TransferService.transfer` is not `@Transactional`. Order: amount range, valid phone, existing transfer with this key, PIN, recipient, not self, sender wallet. Then `TransactionTemplate` covers only `moveMoney`: both balances, the transaction row, the daily limit and two ledger entries.
 - `WalletService.transfer` locks both wallets, smaller id first, and checks status and balance after that. Ids are compared as text, because `UUID.compareTo` is signed and gives a different order than PostgreSQL. It returns both balances for the ledger.
 - Lock timeout: `SET lock_timeout = '3s'` on every connection (`connection-init-sql` in `application.yaml`), not the JPA hint from the first version of ADR 0003. It covers every lock wait, including foreign keys, the PIN check, top-up callbacks and Flyway migrations. `GlobalExceptionHandler` turns `PessimisticLockingFailureException` (timeout or deadlock) into 503 `SERVICE_BUSY`.
 - A transfer is saved as `SUCCESS` or not at all; it is never `PENDING` or `FAILED`.
@@ -111,7 +108,9 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - A repeated request rebuilds the answer from saved data: `balanceAfter` comes from the ledger through `LedgerService.getBalanceAfter`, not from the current wallet balance.
 - `WALLET_LOCKED` says in `detail` whether it is the sender's or the recipient's wallet. The acceptance criteria ask for this, so a sender who enters the PIN can learn that a recipient's wallet is locked; the lookup hides it. A disabled recipient gives `RECIPIENT_NOT_FOUND`.
 - The note is stripped, a blank note becomes null, and control characters are refused (PostgreSQL cannot store `\0`).
-- **For #14:** only `amount > 0` is checked now. Add the 1,000 to 20,000,000 range next to it. Check the daily total inside `moveMoney`, after `walletService.transfer` holds the sender's lock; an exception there rolls everything back. The note limit of 100 characters is already done.
+- Limits are in `TransferPolicy`: 1,000 to 20,000,000 VND per transfer and 50,000,000 VND per day. The range is checked first, before any database query or PIN check.
+- The daily total is read inside `moveMoney`, while the sender's wallet is locked and **after** the new row is inserted. The total therefore includes this transfer, and its own `created_at` decides the day, so there is no gap at midnight. Over the limit, the exception rolls everything back. `DAILY_LIMIT_EXCEEDED` says in `detail` how much is left today.
+- Only `SUCCESS` transfers sent by this wallet count, from midnight to midnight in Vietnam (`VietnamTime` in `common.time`, also used by `ReferenceCode`). If balance and daily limit both fail, the client gets `INSUFFICIENT_BALANCE`.
 
 **Wallet behaviour**
 
@@ -152,6 +151,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
 - Tests share one database per Spring context, so test data must be unique: use `AuthTestData.randomEmail()` / `randomPhone()`.
+- `ErrorCodeDocumentationTests` reads the error tables in `docs/architecture.md` and `SPEC.md` and compares codes and HTTP statuses with `ErrorCode`. Keep the table format `| codes | status |`.
 - Concurrency tests start threads together with a `CountDownLatch` and assert exactly one winner.
 
 **Process**
@@ -161,7 +161,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 199 tests passed locally with #13.
+- **Failing tests:** none known. All 214 tests passed locally with #14.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -178,8 +178,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #13 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transfer-limits`.
-2. Implement **#14**: transfer limits and business error codes (BR-04, BR-05, BR-11). See "For #14" under "Transfer behaviour".
-3. Then week 7: #15 (Redis idempotency) and #16 (100 parallel transfers).
+1. After the #14 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/redis-idempotency`.
+2. Implement **#15**: `Idempotency-Key` with Redis for top-ups and transfers (US-09, BR-10). The database part already works in `TopupService` and `TransferService`; Redis goes in front of it.
+3. Then #16 (100 parallel transfers), and the frontend: #17 and #18.
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

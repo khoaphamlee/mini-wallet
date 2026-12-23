@@ -132,7 +132,7 @@ Rules: a module calls another only through its public services, never its reposi
 ### Transfer
 
 1. Cheap checks without locks: PIN, amount, recipient, not self.
-2. One database transaction: `SELECT ... FOR UPDATE` both wallets **in ascending id order** (ADR 0003, no deadlocks), then check wallet status, balance and daily limit, insert the transaction (`SUCCESS`), two ledger entries, update both balances, insert an outbox event.
+2. One database transaction: `SELECT ... FOR UPDATE` both wallets **in ascending id order** (ADR 0003, no deadlocks), then check wallet status and balance, insert the transaction (`SUCCESS`), check the daily total including it, write two ledger entries, update both balances, insert an outbox event.
 3. Lock timeout 3 seconds (PostgreSQL `lock_timeout` on every connection), then 503 `SERVICE_BUSY`. Any exception rolls everything back.
 
 ### Top-up

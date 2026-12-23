@@ -94,8 +94,9 @@ sequenceDiagram
         S->>S: kiểm tra PIN, số tiền, người nhận (chưa khóa gì)
         S->>DB: BEGIN
         S->>DB: SELECT ... FOR UPDATE hai ví, theo id tăng dần
-        S->>S: kiểm tra trạng thái ví, số dư, hạn mức ngày
+        S->>S: kiểm tra trạng thái ví, số dư
         S->>DB: INSERT transactions (SUCCESS)
+        S->>DB: tính tổng đã chuyển trong ngày, kiểm tra hạn mức
         S->>DB: INSERT 2 dòng ledger_entries
         S->>DB: UPDATE balance hai ví
         S->>DB: INSERT outbox_events (TransferSucceeded)
@@ -110,6 +111,7 @@ Các điểm quan trọng:
 
 - **Kiểm tra rẻ trước, khóa sau.** PIN, số tiền, tự chuyển cho mình được kiểm tra trước khi mở khóa, để không giữ khóa lâu.
 - **Kiểm tra số dư và hạn mức sau khi khóa.** Kiểm tra trước khi khóa là sai, vì giữa lúc đọc và lúc ghi có thể có request khác chen vào.
+- **Hạn mức ngày tính sau khi INSERT.** Tổng trong ngày đã gồm giao dịch đang tạo, và ngày lấy theo `created_at` của chính giao dịch đó, nên không lệch ngày khi chuyển lúc nửa đêm. Vượt hạn mức thì rollback toàn bộ.
 - **Thứ tự khóa cố định.** Luôn khóa ví có id nhỏ hơn trước. A chuyển B và B chuyển A cùng lúc vẫn không deadlock (ADR 0003).
 - **Timeout khóa.** `lock_timeout = '3s'` của PostgreSQL áp dụng cho mọi connection, nên cũng có tác dụng với callback nạp tiền và kiểm tra PIN. Hết thời gian chờ, hoặc PostgreSQL phát hiện deadlock, thì trả lỗi tạm thời (503, `SERVICE_BUSY`) thay vì treo request.
 - **Trùng key cùng lúc.** Request thứ hai chờ khóa ví, rồi có thể thấy số dư không đủ vì request đầu đã chuyển hết tiền. Vì vậy khi transaction thất bại, service tìm giao dịch đã có theo key trước khi trả lỗi.
@@ -222,6 +224,8 @@ Mọi lỗi trả về theo chuẩn Problem Details (RFC 9457), Content-Type `ap
 | `SERVICE_BUSY` | 503 |
 
 Lỗi HTTP chung do Spring tự sinh (405, 415, JSON không đọc được...) giữ nguyên status. Lỗi 400 dùng `code` là `VALIDATION_ERROR`, các status khác dùng tên HTTP status, ví dụ `METHOD_NOT_ALLOWED`.
+
+`ErrorCodeDocumentationTests` kiểm tra bảng trên và bảng trong `SPEC.md` khớp với enum `ErrorCode`, gồm cả HTTP status.
 
 Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bảng trên. Exception nghiệp vụ kế thừa một lớp `BusinessException` mang sẵn `ErrorCode`.
 

@@ -296,13 +296,45 @@ class TransferApiTests {
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {0, -30_000, Long.MIN_VALUE})
-    void amountMustBePositive(long amount) throws Exception {
+    @ValueSource(longs = {Long.MIN_VALUE, -30_000, 0, 999, 20_000_001, Long.MAX_VALUE})
+    void amountOutOfRangeIsRejected(long amount) throws Exception {
         transfer(json(recipient.getPhone(), amount, null, PIN))
                 .andExpect(status().is(422))
                 .andExpect(jsonPath("$.code").value("AMOUNT_OUT_OF_RANGE"));
 
         assertNoMoneyMoved();
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1_000, 20_000_000})
+    void smallestAndLargestAmountAreAllowed(long amount) throws Exception {
+        setBalance(sender, 20_000_000);
+
+        transfer(json(recipient.getPhone(), amount, null, PIN)).andExpect(status().isCreated());
+
+        assertThat(balance(recipient)).isEqualTo(amount);
+    }
+
+    @Test
+    void dailyLimitCanBeReachedButNotExceeded() throws Exception {
+        setBalance(sender, 100_000_000);
+        for (long amount : new long[] {20_000_000, 20_000_000, 9_000_000}) {
+            transfer(json(recipient.getPhone(), amount, null, PIN)).andExpect(status().isCreated());
+        }
+
+        transfer(json(recipient.getPhone(), 1_000_001, null, PIN))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("DAILY_LIMIT_EXCEEDED"))
+                .andExpect(jsonPath("$.detail")
+                        .value("The daily limit is 50000000 VND; you can still send 1000000 VND today"));
+        // The money had already moved inside the transaction, so this also proves the rollback.
+        assertThat(balance(sender)).isEqualTo(51_000_000);
+        assertThat(balance(recipient)).isEqualTo(49_000_000);
+
+        transfer(json(recipient.getPhone(), 1_000_000, null, PIN)).andExpect(status().isCreated());
+        transfer(json(recipient.getPhone(), 1_000, null, PIN))
+                .andExpect(jsonPath("$.code").value("DAILY_LIMIT_EXCEEDED"));
+        assertThat(balance(recipient)).isEqualTo(50_000_000);
     }
 
     @Test

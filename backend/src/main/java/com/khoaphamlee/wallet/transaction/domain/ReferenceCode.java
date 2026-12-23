@@ -1,8 +1,8 @@
 package com.khoaphamlee.wallet.transaction.domain;
 
+import com.khoaphamlee.wallet.common.time.VietnamTime;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
@@ -21,7 +21,7 @@ public final class ReferenceCode {
     private static final String ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
     private static final DateTimeFormatter DATE =
-            DateTimeFormatter.ofPattern("yyMMdd").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+            DateTimeFormatter.ofPattern("yyMMdd").withZone(VietnamTime.ZONE);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private ReferenceCode() {}
