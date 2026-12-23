@@ -62,6 +62,7 @@ label {
 
 /* 16px or larger, or iOS zooms in when an input gets the focus. */
 input,
+select,
 button {
   min-height: 48px;
   width: 100%;
@@ -70,10 +71,11 @@ button {
   border-radius: 10px;
 }
 
-input {
+input,
+select {
   padding: 0 12px;
   color: inherit;
-  background: transparent;
+  background: var(--surface);
   border: 1px solid var(--border);
 }
 
@@ -184,4 +186,81 @@ dd {
   margin: 0;
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.filters input,
+.filters select {
+  padding: 0 8px;
+}
+
+/* Lets date inputs shrink below their natural width, or two of them do not fit on a phone. */
+.filters .field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.filters button {
+  grid-column: 1 / -1;
+}
+
+.filters + section,
+.switch + section {
+  margin-top: 24px;
+}
+
+[aria-busy='true'] .history {
+  opacity: 0.6;
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.history p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.history .amount {
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history .incoming {
+  color: var(--accent);
+}
+
+/* No money has moved (yet), so the amount must not look like the others. */
+.history .incomplete .amount strong {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.pages {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pages a {
+  padding: 12px 0;
 }

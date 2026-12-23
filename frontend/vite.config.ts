@@ -12,6 +12,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Not Vietnam, so a test fails if a time is shown in the device's own time zone.
+    env: { TZ: 'America/New_York' },
     restoreMocks: true,
     unstubGlobals: true,
   },

@@ -30,6 +30,16 @@ export function HomePage() {
             Chuyển tiền
           </Link>
         )}
+        {wallet?.status === 'ACTIVE' && (
+          <Link className="button secondary" to="/topup">
+            Nạp tiền
+          </Link>
+        )}
+        {wallet && (
+          <Link className="button secondary" to="/history">
+            Lịch sử giao dịch
+          </Link>
+        )}
         {user && (
           <Link className={user.pinSet ? 'button secondary' : 'button'} to="/pin">
             {user.pinSet ? 'Đổi mã PIN' : 'Đặt mã PIN để chuyển tiền'}

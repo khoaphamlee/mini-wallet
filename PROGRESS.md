@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #19. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #20. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–7 of the 12-week plan are done. Week 8 (history and MVP release) is in progress: #19 is done, #20 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–7 of the 12-week plan are done. Week 8 (history and MVP release) is in progress: #19 and #20 are done, the release (#21) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -41,8 +41,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 ### In progress
 
 - [ ] Week 8 — History and MVP release
-  - [x] [#19] Transaction history API with filters and pagination (US-10)
-  - [ ] [#20] Frontend: transaction history screen
+  - [x] [#19] Transaction history API with filters and pagination (US-10) (PR #41)
+  - [x] [#20] Frontend: transaction history screen and top-up flow
   - [ ] [#21] Release `v0.1.0`
 
 ### Not started
@@ -178,9 +178,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Forms use browser validation for simple rules. The backend decides the rest, and its `errors` list marks the wrong fields.
 - `TransferPage` keeps all steps in one component, so the attempt survives going back. The idempotency key is created when the user confirms recipient, amount and note. It stays the same for retries, a wrong PIN, and the same content confirmed again; other content gets a new key.
 - After `NETWORK_ERROR`, `DUPLICATE_REQUEST` or an unknown error, the money may already have been sent. The page then only offers "Thử lại" with the same key. Limitation: reloading the page there loses the key, so the user has to check the balance (from #20, the history).
-- The amount range (BR-04) is also checked in the browser (`src/money.ts`), so the user learns it before entering the PIN. `30.000` is read as 30,000; `30,5` or `1.5` is refused.
+- The amount ranges (BR-03, BR-04) are also checked in the browser (`src/money.ts`), so the user learns it before entering the PIN. `30.000` is read as 30,000; `30,5` or `1.5` is refused.
 - `PinPage` sets the first PIN and changes it (US-04). No issue covered this screen, and without a PIN nobody can transfer. The home page offers a transfer only with a PIN and an active wallet.
 - The balance is loaded when the home page opens; money received meanwhile shows up on the next visit.
+- `HistoryPage` keeps filters and page in the address, with the same names as the API, and passes them on unchanged. The Back button then works between pages of the list. Times are always shown in Vietnam time (`src/time.ts`); the tests run in another time zone to check that.
+- `TopupPage` opens the payment page in a new tab, because leaving the app loses the tokens in memory. It checks the result when the user comes back (`visibilitychange` or `focus`) or presses the button. Leaving the page is harmless: the order stays in the history as "Đang chờ".
+- A top-up keeps its idempotency key for the same amount. After a failed payment there is a new key, because the old one would return the failed order.
+- `useLoad` ignores answers that arrive after a newer request, so a slow page cannot replace the one the user asked for later.
 - CI: the jobs `backend` and `frontend` run in parallel. `build`, the only check that the ruleset requires, succeeds only if both do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
 
 **Tests**
@@ -199,7 +203,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 249 backend tests passed with #19, and all 43 frontend tests with #18.
+- **Failing tests:** none known. All 249 backend tests passed with #19, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -215,8 +219,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #19 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/history-screen`.
-2. Implement **#20**: transaction history screen, and the top-up flow from the home page.
-3. Then the `v0.1.0` release (#21).
+1. After the #20 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b chore/release-v0.1.0`.
+2. Implement **#21**: release `v0.1.0`, the MVP.
+3. Then week 9: rate limiting, audit log, security review.
 4. Housekeeping when convenient: add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
