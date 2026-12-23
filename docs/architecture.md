@@ -172,10 +172,12 @@ sequenceDiagram
 | --- | --- |
 | 1 | Đọc header `Idempotency-Key` (UUID). Thiếu thì trả 400 `IDEMPOTENCY_KEY_REQUIRED` |
 | 2 | Tính `requestHash = SHA-256(nội dung request đã chuẩn hóa)`, bỏ trường `pin` ra khỏi phép băm |
-| 3 | `SET idem:{userId}:{key} {"status":"PROCESSING","hash":...} NX EX 60`. TTL ngắn để nếu app sập giữa chừng, key không bị kẹt ở `PROCESSING` cả ngày |
-| 4 | Set thành công: xử lý request. Xong thì ghi `{"status":"DONE","hash":...,"httpStatus":...,"body":...}` với `EX 86400` |
-| 5 | Set thất bại: đọc giá trị. Hash khác thì 422 `IDEMPOTENCY_KEY_REUSED`. `PROCESSING` thì 409 `DUPLICATE_REQUEST`. `DONE` thì trả lại `httpStatus` và `body` đã lưu |
+| 3 | `SET idem:{userId}:{key} {"status":"PROCESSING","hash":...,"owner":...} NX GET PX 60000`: giữ key hoặc đọc giá trị đã có, trong một lệnh. `owner` là mã ngẫu nhiên của request. TTL ngắn để nếu app sập giữa chừng, key không bị kẹt ở `PROCESSING` cả ngày |
+| 4 | Set thành công: xử lý request. Xong thì ghi `{"status":"DONE","hash":...,"body":...}` trong 24 giờ, chỉ khi key vẫn còn là của request này (so `owner` bằng Lua script). Không lưu HTTP status vì cả hai endpoint luôn trả 201 |
+| 5 | Key đã có giá trị: hash khác thì 422 `IDEMPOTENCY_KEY_REUSED`. `PROCESSING` thì 409 `DUPLICATE_REQUEST`. `DONE` thì trả lại `body` đã lưu |
 | 6 | Chỉ lưu `DONE` khi thành công (2xx). Gặp lỗi bất kỳ (4xx hoặc 5xx) thì xóa key, để người dùng sửa lỗi (nhập lại PIN, nạp thêm tiền) rồi gửi lại với cùng key. Không có rủi ro trừ tiền hai lần vì request lỗi không trừ tiền |
+
+**Redis sập.** Request vẫn được xử lý, không báo lỗi (ADR 0007). Lệnh Redis chờ tối đa 1 giây.
 
 Lớp bảo vệ thứ hai: `UNIQUE (created_by, idempotency_key)` trên `transactions`. Nếu Redis mất dữ liệu, hoặc app sập sau khi commit nhưng trước khi kịp ghi `DONE`, lần gửi lại sẽ vi phạm ràng buộc này. Khi đó service đọc giao dịch đã có theo `(created_by, idempotency_key)` và trả lại nó, thay vì báo lỗi.
 

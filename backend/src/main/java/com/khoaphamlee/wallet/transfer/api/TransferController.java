@@ -1,6 +1,7 @@
 package com.khoaphamlee.wallet.transfer.api;
 
 import com.khoaphamlee.wallet.common.idempotency.IdempotencyKey;
+import com.khoaphamlee.wallet.common.idempotency.IdempotencyService;
 import com.khoaphamlee.wallet.transfer.application.TransferCommand;
 import com.khoaphamlee.wallet.transfer.application.TransferService;
 import jakarta.validation.Valid;
@@ -21,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TransferController {
 
     private final TransferService transferService;
+    private final IdempotencyService idempotencyService;
 
-    public TransferController(TransferService transferService) {
+    public TransferController(TransferService transferService, IdempotencyService idempotencyService) {
         this.transferService = transferService;
+        this.idempotencyService = idempotencyService;
     }
 
     /**
@@ -36,12 +39,18 @@ public class TransferController {
             @RequestHeader(name = IdempotencyKey.HEADER, required = false) String idempotencyKey,
             @Valid @RequestBody TransferRequest request,
             @AuthenticationPrincipal Jwt accessToken) {
-        return TransactionResponse.from(transferService.transfer(new TransferCommand(
+        TransferCommand command = new TransferCommand(
                 UUID.fromString(accessToken.getSubject()),
                 IdempotencyKey.parse(idempotencyKey),
                 request.toPhone(),
                 request.amount(),
                 request.note(),
-                request.pin())));
+                request.pin());
+        return idempotencyService.execute(
+                command.senderId(),
+                command.idempotencyKey(),
+                transferService.requestHash(command),
+                TransactionResponse.class,
+                () -> TransactionResponse.from(transferService.transfer(command)));
     }
 }

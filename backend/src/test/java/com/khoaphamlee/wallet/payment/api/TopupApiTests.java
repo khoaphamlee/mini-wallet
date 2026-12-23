@@ -176,6 +176,19 @@ class TopupApiTests {
         assertThat(transactionCount(userId)).isEqualTo(1);
     }
 
+    /** The stored response is replayed as it was, even if the order has changed since then. */
+    @Test
+    void repeatedRequestReturnsTheOriginalStatus() throws Exception {
+        String key = newKey();
+        mockMvc.perform(topup(userId, key, "500000")).andExpect(status().isCreated());
+        jdbcTemplate.update(
+                "UPDATE transactions SET status = 'SUCCESS', completed_at = now() WHERE created_by = ?", userId);
+
+        mockMvc.perform(topup(userId, key, "500000"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
     @Test
     void sameKeyWithAnotherAmountIsRejected() throws Exception {
         String key = newKey();

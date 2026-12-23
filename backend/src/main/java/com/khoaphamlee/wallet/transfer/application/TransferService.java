@@ -61,10 +61,8 @@ public class TransferService {
         TransferPolicy.requireAmountInRange(command.amount());
         UUID senderId = command.senderId();
         String toPhone = userService.normalizePhone(command.toPhone());
-        String note = command.note() == null || command.note().isBlank()
-                ? null
-                : command.note().strip();
-        String requestHash = requestHash(toPhone, command.amount(), note);
+        String note = cleanNote(command.note());
+        String requestHash = requestHash(command);
 
         Optional<TransferResult> existing = findExisting(senderId, command.idempotencyKey(), requestHash);
         if (existing.isPresent()) {
@@ -121,12 +119,23 @@ public class TransferService {
     }
 
     /**
-     * The TRANSFER prefix keeps this hash different from a top-up with the same key. The note comes last
+     * Two requests with the same hash ask for the same transfer. Used for both idempotency layers, Redis
+     * and the database.
+     *
+     * <p>The TRANSFER prefix keeps this hash different from a top-up with the same key. The note comes last
      * because it is free text and may contain the separator. The PIN is left out: it is a secret, and a
      * client may retry with a corrected one.
+     *
+     * @throws BusinessException {@code VALIDATION_ERROR} if the phone number is not valid
      */
-    private static String requestHash(String toPhone, long amount, String note) {
-        return Hashing.sha256Hex("TRANSFER|" + toPhone + "|" + amount + "|" + (note == null ? "" : note));
+    public String requestHash(TransferCommand command) {
+        String toPhone = userService.normalizePhone(command.toPhone());
+        String note = cleanNote(command.note());
+        return Hashing.sha256Hex("TRANSFER|" + toPhone + "|" + command.amount() + "|" + (note == null ? "" : note));
+    }
+
+    private static String cleanNote(String note) {
+        return note == null || note.isBlank() ? null : note.strip();
     }
 
     private static BusinessException recipientNotFound() {

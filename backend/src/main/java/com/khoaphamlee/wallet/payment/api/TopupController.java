@@ -1,6 +1,7 @@
 package com.khoaphamlee.wallet.payment.api;
 
 import com.khoaphamlee.wallet.common.idempotency.IdempotencyKey;
+import com.khoaphamlee.wallet.common.idempotency.IdempotencyService;
 import com.khoaphamlee.wallet.payment.application.TopupService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -20,9 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TopupController {
 
     private final TopupService topupService;
+    private final IdempotencyService idempotencyService;
 
-    public TopupController(TopupService topupService) {
+    public TopupController(TopupService topupService, IdempotencyService idempotencyService) {
         this.topupService = topupService;
+        this.idempotencyService = idempotencyService;
     }
 
     /**
@@ -37,6 +40,11 @@ public class TopupController {
             @AuthenticationPrincipal Jwt accessToken) {
         UUID key = IdempotencyKey.parse(idempotencyKey);
         UUID userId = UUID.fromString(accessToken.getSubject());
-        return TopupResponse.from(topupService.create(userId, key, request.amount()));
+        return idempotencyService.execute(
+                userId,
+                key,
+                topupService.requestHash(request.amount()),
+                TopupResponse.class,
+                () -> TopupResponse.from(topupService.create(userId, key, request.amount())));
     }
 }

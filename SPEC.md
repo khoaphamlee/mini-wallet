@@ -8,7 +8,7 @@ One-page specification for contributors and coding agents. It condenses the desi
 | Modules, flows, idempotency, security, errors, jobs, deployment | [`docs/architecture.md`](docs/architecture.md) |
 | Tables, constraints, indexes, DBML | [`docs/database.md`](docs/database.md), [`docs/erd.png`](docs/erd.png) |
 | REST API contract | [`docs/openapi.yaml`](docs/openapi.yaml) |
-| Architecture decisions | [`docs/adr/`](docs/adr/) (0001–0006) |
+| Architecture decisions | [`docs/adr/`](docs/adr/) (0001–0007) |
 
 ## 1. Product
 
@@ -148,10 +148,10 @@ Rules: a module calls another only through its public services, never its reposi
 | --- | --- |
 | 1 | Missing or invalid `Idempotency-Key` → 400 `IDEMPOTENCY_KEY_REQUIRED` |
 | 2 | `requestHash = SHA-256(normalised body)`, excluding `pin` |
-| 3 | Redis `SET idem:{userId}:{key} {PROCESSING, hash} NX EX 60` |
-| 4 | On success, process; then store `{DONE, hash, httpStatus, body}` with `EX 86400`, only for 2xx. On any error delete the key |
+| 3 | Redis `SET idem:{userId}:{key} {PROCESSING, hash, owner} NX GET PX 60000` |
+| 4 | On success, process; then store `{DONE, hash, body}` for 24 hours, only for 2xx. On any error delete the key. Both only while the key still holds this request's claim |
 | 5 | If the key exists: different hash → 422 `IDEMPOTENCY_KEY_REUSED`; `PROCESSING` → 409 `DUPLICATE_REQUEST`; `DONE` → replay the stored response |
-| 6 | Fallback: `UNIQUE (created_by, idempotency_key)`; on violation return the existing transaction |
+| 6 | Fallback, also when Redis is down (ADR 0007): `UNIQUE (created_by, idempotency_key)`; on violation return the existing transaction |
 
 ### Background jobs
 
