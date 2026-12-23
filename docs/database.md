@@ -144,7 +144,7 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | event_type | VARCHAR(50) | NOT NULL | `TransferSucceeded`, `TopupSucceeded`. Không có `CHECK`, để thêm sự kiện mới không cần migration |
 | payload | JSONB | NOT NULL | Id giao dịch, mã tham chiếu, id người dùng, số tiền, ghi chú, thời điểm. Không có email, số điện thoại, tên |
 | status | VARCHAR(20) | NOT NULL, CHECK IN (`NEW`, `SENT`, `FAILED`) | |
-| attempts | SMALLINT | NOT NULL, DEFAULT 0 | Quá 10 lần thì chuyển `FAILED` để xem tay |
+| attempts | SMALLINT | NOT NULL, DEFAULT 0 | Số lần RabbitMQ từ chối. Đủ 10 lần thì chuyển `FAILED` để xem tay (ADR 0004) |
 | created_at | TIMESTAMPTZ | NOT NULL | |
 | sent_at | TIMESTAMPTZ | NULL | |
 

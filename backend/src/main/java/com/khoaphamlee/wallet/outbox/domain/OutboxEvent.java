@@ -23,6 +23,9 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA; application code uses of()
 public class OutboxEvent {
 
+    /** ADR 0004: after this many failed attempts, a person must look at the event. */
+    static final int MAX_ATTEMPTS = 10;
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -66,5 +69,18 @@ public class OutboxEvent {
         event.status = OutboxStatus.NEW;
         event.createdAt = createdAt;
         return event;
+    }
+
+    public void markSent(Instant now) {
+        status = OutboxStatus.SENT;
+        sentAt = now;
+    }
+
+    /** Stays {@code NEW} and is tried again, until there were too many attempts. */
+    public void recordFailedAttempt() {
+        attempts++;
+        if (attempts >= MAX_ATTEMPTS) {
+            status = OutboxStatus.FAILED;
+        }
     }
 }

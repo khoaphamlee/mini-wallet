@@ -3,6 +3,8 @@ package com.khoaphamlee.wallet.common.scheduling;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.khoaphamlee.wallet.outbox.application.OutboxRelay;
+import com.khoaphamlee.wallet.outbox.infra.OutboxEventRepository;
 import com.khoaphamlee.wallet.payment.application.TopupExpiryJob;
 import com.khoaphamlee.wallet.payment.infra.PaymentOrderRepository;
 import com.khoaphamlee.wallet.reconciliation.application.ReconciliationJob;
@@ -14,6 +16,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.IntervalTask;
@@ -31,6 +35,9 @@ class SchedulingConfigTests {
             .withBean(TransactionService.class, () -> mock(TransactionService.class))
             .withBean(TransactionTemplate.class, () -> mock(TransactionTemplate.class))
             .withBean(ReconciliationRepository.class, () -> mock(ReconciliationRepository.class))
+            .withBean(OutboxEventRepository.class, () -> mock(OutboxEventRepository.class))
+            .withBean(RabbitTemplate.class, () -> mock(RabbitTemplate.class))
+            .withBean(TopicExchange.class, () -> new TopicExchange("test"))
             .withBean(Clock.class, Clock::systemUTC);
 
     @Test
@@ -38,6 +45,13 @@ class SchedulingConfigTests {
         assertSchedule(
                 TopupExpiryJob.class,
                 task -> assertThat(((IntervalTask) task).getIntervalDuration()).isEqualTo(Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void eventsArePublishedEveryTwoSeconds() {
+        assertSchedule(
+                OutboxRelay.class,
+                task -> assertThat(((IntervalTask) task).getIntervalDuration()).isEqualTo(Duration.ofSeconds(2)));
     }
 
     /** 02:00 in Vietnam is 19:00 UTC on the day before. */

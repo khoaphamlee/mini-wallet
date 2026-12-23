@@ -158,7 +158,7 @@ Rules: a module calls another only through its public services, never its reposi
 
 | Job | Schedule | Work |
 | --- | --- | --- |
-| Outbox relay | Every 2 s | Up to 100 `NEW` events with `FOR UPDATE SKIP LOCKED`, publish with confirms, mark `SENT`; after 10 failures `FAILED` |
+| Outbox relay | Every 2 s | Up to 100 `NEW` events with `FOR UPDATE SKIP LOCKED`, publish with confirms, mark `SENT`; refused 10 times → `FAILED`. Events wait while RabbitMQ is down |
 | Expire top-ups | Every minute | Orders past `expires_at` → `EXPIRED`, transaction → `FAILED` |
 | Reconciliation | 02:00 Vietnam time | Each wallet balance equals the sum of its ledger; each transaction and the whole ledger sum to zero; recompute the system wallet. Differences are logged as `ERROR`, never corrected |
 
@@ -192,7 +192,7 @@ Errors raised by Spring itself keep their status; 400 uses `VALIDATION_ERROR`, o
 
 ## 10. Tech stack and environments
 
-Java 21, Spring Boot 4.1, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: RabbitMQ, Prometheus, Grafana, Caddy, k6.
+Java 21, Spring Boot 4.2, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: RabbitMQ, Prometheus, Grafana, Caddy, k6.
 
 | Environment | Profile | Notes |
 | --- | --- | --- |

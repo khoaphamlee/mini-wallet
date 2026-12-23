@@ -1,6 +1,6 @@
 # ADR 0004: Dùng outbox pattern để phát sự kiện
 
-- Trạng thái: Đã chấp nhận
+- Trạng thái: Đã chấp nhận, bổ sung ngày 23/12/2026 (điểm 3)
 - Ngày: 09/11/2026
 
 ## Bối cảnh
@@ -16,7 +16,9 @@ Ghi database và gửi message lên RabbitMQ là hai hệ thống khác nhau, kh
 
 1. Ghi sự kiện vào bảng `outbox_events` **trong cùng transaction** với giao dịch.
 2. Một job (outbox relay) chạy mỗi 2 giây, lấy tối đa 100 sự kiện `NEW` bằng `SELECT ... FOR UPDATE SKIP LOCKED`, gửi lên RabbitMQ với publisher confirm, rồi đánh dấu `SENT`.
-3. Gửi lỗi thì tăng `attempts`. Quá 10 lần thì chuyển `FAILED` để xem tay.
+3. Gửi lỗi thì tăng `attempts`. Đủ 10 lần thì chuyển `FAILED` để xem tay.
+   - Chỉ tính là một lần lỗi khi RabbitMQ **từ chối** sự kiện, hoặc không có queue nào nhận nó.
+   - RabbitMQ sập hoặc không trả lời thì **không tính**, vì lỗi không nằm ở sự kiện. Nếu tính, với chu kỳ 2 giây, chỉ cần sập khoảng 20 giây là mọi sự kiện đang chờ bị bỏ.
 4. Bên nhận xử lý idempotent: lưu `event id` đã xử lý, gặp lại thì bỏ qua. Lý do: relay có thể gửi một sự kiện hai lần nếu sập sau khi gửi mà trước khi kịp đánh dấu `SENT` (at-least-once).
 
 ## Các phương án đã cân nhắc

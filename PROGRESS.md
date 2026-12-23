@@ -54,9 +54,9 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 - [ ] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
   - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09) (PR #65)
-  - [x] [#60] Nightly balance reconciliation (US-12)
+  - [x] [#60] Nightly balance reconciliation (US-12) (PR #66)
   - [x] [#61] Outbox: save events with the money
-  - [ ] [#62] Outbox relay: publish events to RabbitMQ
+  - [x] [#62] Outbox relay: publish events to RabbitMQ
   - [ ] [#63] Email when money is received
 
 ### Not started
@@ -70,7 +70,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Stack and layout**
 
-- Java 21, Spring Boot 4.2.1, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
+- Java 21, Spring Boot 4.2.1, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`), RabbitMQ 4 (`rabbitmq:4-alpine`, locally with the management page on port 15672). Testcontainers uses the same pinned images.
 - Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
 - Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9), `V3` adds `audit_logs` (#46); `outbox_events` later. Never edit a migration that has run.
 - Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
@@ -222,6 +222,12 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `OutboxService.append` is `MANDATORY`, like `LedgerService.record`: money and event are saved together. If the event cannot be saved, the money does not move.
 - The payload records `TransferSucceeded` and `TopupSucceeded` belong to the modules that publish them. Their field names and `TYPE` are a contract: add fields, never rename them.
 - Events contain ids of users, not email, phone number or name. The note of a transfer is included.
+- `OutboxRelay` publishes every 2 s in one database transaction that keeps the row locks (`SKIP LOCKED`). An event is `SENT` only after the confirm and if a queue took it: RabbitMQ also confirms a message that no queue wants. Only refused events count as failed attempts; an outage does not (ADR 0004).
+- To publish a `FAILED` event again, set its `status` to `NEW` and `attempts` to 0.
+- Spring Boot 4.2: the starter for RabbitMQ is `spring-boot-starter-rabbitmq`. `spring-boot-starter-amqp` no longer brings `RabbitTemplate`.
+- RabbitMQ refuses to change the arguments of an existing queue. A change in `NotificationQueueConfig` needs a new queue name, or deleting the queue.
+- RabbitMQ is left out of `/actuator/health`, because the API works without it. Nobody is told yet when events pile up: add a metric for `NEW` and `FAILED` events in week 11.
+- Only tests that import `RabbitMqConfiguration` start RabbitMQ.
 
 **Transaction history behaviour**
 
