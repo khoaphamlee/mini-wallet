@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Rate limits: login and registration 5 per minute per IP address, transfers 10 and recipient lookups 20 per minute per user. Over a limit the API returns 429 `RATE_LIMITED` with `Retry-After`
+
 ### Fixed
 
 - Registration returned 500 for a password longer than 72 bytes in UTF-8 and for a name with a NUL character. Both now return 400 `VALIDATION_ERROR` with the wrong field. Names with other control characters, such as line breaks, are refused too

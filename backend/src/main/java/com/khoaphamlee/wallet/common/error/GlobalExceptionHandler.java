@@ -39,6 +39,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(ex.errorCode().status()).body(toProblem(ex.errorCode(), ex.getMessage()));
     }
 
+    /** Too many requests: also tell the client how long to wait. */
+    @ExceptionHandler(RateLimitExceededException.class)
+    ResponseEntity<ProblemDetail> handleRateLimit(RateLimitExceededException ex) {
+        return ResponseEntity.status(ex.errorCode().status())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()))
+                .body(toProblem(ex.errorCode(), ex.getMessage()));
+    }
+
     /** Missing, malformed or expired token. Sent here from Spring Security by SecurityProblemHandler. */
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ProblemDetail> handleAuthentication(AuthenticationException ex) {

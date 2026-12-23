@@ -8,7 +8,7 @@ One-page specification for contributors and coding agents. It condenses the desi
 | Modules, flows, idempotency, security, errors, jobs, deployment | [`docs/architecture.md`](docs/architecture.md) |
 | Tables, constraints, indexes, DBML | [`docs/database.md`](docs/database.md), [`docs/erd.png`](docs/erd.png) |
 | REST API contract | [`docs/openapi.yaml`](docs/openapi.yaml) |
-| Architecture decisions | [`docs/adr/`](docs/adr/) (0001–0007) |
+| Architecture decisions | [`docs/adr/`](docs/adr/) (0001–0008) |
 
 ## 1. Product
 
@@ -61,7 +61,7 @@ Roles: `CUSTOMER` (end user), `ADMIN` (operations: lock and unlock wallets), and
 | BR-11 | Transfer note: at most 100 characters |
 | BR-12 | Password: at least 8 characters with at least one letter and one digit; at most 72 bytes in UTF-8 (BCrypt) |
 | BR-13 | Access token 15 minutes, refresh token 7 days, refresh tokens are single use |
-| BR-14 | Rate limits: login 5 per minute per IP; transfers 10 per minute per user |
+| BR-14 | Rate limits: login 5 and registration 5 per minute per IP; transfers 10 and recipient lookups 20 per minute per user |
 
 ## 4. Non-functional requirements
 
@@ -184,7 +184,7 @@ Errors raised by Spring itself keep their status; 400 uses `VALIDATION_ERROR`, o
 - Access token: JWT, HS256, 15 minutes, secret from configuration (ADR 0006). Refresh token: 256 random bits, only its hash stored, single use with rotation.
 - Roles `CUSTOMER`, `ADMIN`; `/api/v1/admin/**` is `ADMIN` only. Data is always filtered by the user id from the token, never from the request.
 - BCrypt (cost 10) for passwords and PINs.
-- Rate limiting with Bucket4j on Redis (BR-14), post-MVP.
+- Rate limiting with Bucket4j on Redis (BR-14, ADR 0008). Over a limit: 429 with `Retry-After`. While Redis is down, requests are allowed.
 - The frontend keeps both tokens in memory only, never in browser storage, and refreshes them once when the API answers 401.
 - CORS only for the frontend origin. Never log passwords, PINs, tokens or the `Authorization` header.
 - Audit log for logins (success and failure), PIN changes, wallet lock and unlock (post-MVP).
@@ -197,7 +197,7 @@ Java 21, Spring Boot 4.1, Spring Security (OAuth2 Resource Server), Spring Data 
 | --- | --- | --- |
 | Local | `local` (default) | `docker-compose.yml` runs PostgreSQL (port 5433) and Redis; backend runs from the IDE or `mvnw spring-boot:run` |
 | Tests and CI | `local` (default) | Testcontainers starts its own PostgreSQL and Redis and overrides the connection settings |
-| Production | `prod` | Secrets from environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS` |
+| Production | `prod` | Secrets from environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`. Must run behind a reverse proxy with a private address that sets `X-Forwarded-For` (ADR 0008) |
 | Demo | `prod,demo` | Adds the mock payment gateway: `MOCK_GATEWAY_BASE_URL`, `MOCK_GATEWAY_SECRET` (at least 32 bytes) |
 
 ## 11. Definition of done (per issue)

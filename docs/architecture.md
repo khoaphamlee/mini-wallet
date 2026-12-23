@@ -192,7 +192,7 @@ Phía frontend: tạo `Idempotency-Key` khi người dùng xác nhận người 
 | Phân quyền | Role `CUSTOMER`, `ADMIN`. `/api/v1/admin/**` chỉ cho `ADMIN`. Dữ liệu luôn lọc theo `userId` lấy từ token, không bao giờ lấy từ request |
 | Mật khẩu | BCrypt (cost 10) |
 | PIN | BCrypt (cost 10). Lần sai thứ 5 liên tiếp trả `PIN_LOCKED` và khóa 15 phút (BR-06). Đổi PIN và chuyển tiền dùng chung bộ đếm. Dòng `users` được khóa trước khi so PIN, nên nhiều request song song không thử được quá 5 lần. Bộ đếm được commit dù request trả lỗi. Trong lúc khóa không so PIN nữa, PIN đúng cũng bị từ chối |
-| Rate limit | Bucket4j trên Redis: đăng nhập 5/phút mỗi IP, chuyển tiền 10/phút mỗi người dùng. Vượt thì 429 `RATE_LIMITED` |
+| Rate limit | Bucket4j trên Redis (ADR 0008): đăng nhập 5/phút và đăng ký 5/phút mỗi IP, chuyển tiền 10/phút và tra người nhận 20/phút mỗi người dùng. Kiểm tra trước khi đọc body. Vượt thì 429 `RATE_LIMITED` kèm header `Retry-After`. Redis sập thì cho qua. IP lấy từ `X-Forwarded-For` chỉ khi request đến từ reverse proxy |
 | Callback | Chỉ chấp nhận khi chữ ký HMAC hợp lệ và số tiền khớp `payment_orders.amount` |
 | Token ở frontend | Chỉ giữ trong bộ nhớ của trang, không ghi `localStorage`, `sessionStorage` hay cookie, nên tải lại trang là phải đăng nhập lại. Gặp 401 thì tự refresh một lần rồi gửi lại request. Các request cùng gặp 401 dùng chung một lần refresh, vì dùng lại refresh token cũ sẽ bị coi là bị đánh cắp |
 | CORS | Chỉ cho domain của frontend |

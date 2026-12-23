@@ -189,7 +189,7 @@ Các con số hiệu năng là mục tiêu tự đặt, sẽ đo lại ở tuầ
 | BR-11 | Ghi chú chuyển tiền | Tối đa 100 ký tự |
 | BR-12 | Mật khẩu | Tối thiểu 8 ký tự, có ít nhất một chữ và một chữ số. Tối đa 72 byte UTF-8 (giới hạn của BCrypt) |
 | BR-13 | Token | Access token 15 phút, refresh token 7 ngày, refresh token dùng một lần |
-| BR-14 | Rate limit | Đăng nhập 5 lần/phút mỗi IP. Chuyển tiền 10 lần/phút mỗi người dùng |
+| BR-14 | Rate limit | Đăng nhập 5 lần/phút và đăng ký 5 lần/phút mỗi IP. Chuyển tiền 10 lần/phút và tra người nhận 20 lần/phút mỗi người dùng |
 
 ## 7. Thuật ngữ
 
