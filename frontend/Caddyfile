@@ -1,11 +1,35 @@
 {
 	# The admin API can change the configuration. Nothing uses it.
 	admin off
+	# This file is the whole configuration, so there is nothing else to save.
+	persist_config off
+	# Only matters for localhost: a container cannot add a certificate to your computer.
+	skip_install_trust
+}
+
+# For the frontend only. The backend sets its own headers, and they are stricter.
+(security_headers) {
+	header {
+		# Everything comes from this address, and the page has no inline scripts or styles.
+		Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+	}
+	# Only with HTTPS: browsers then refuse plain HTTP for a year.
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000"
 }
 
 # A domain name here switches on HTTPS with an automatic certificate.
 {$SITE_ADDRESS::80} {
 	encode
+
+	# Emails of the demo (Mailpit), which asks for a password.
+	@mail path /mail /mail/*
+	handle @mail {
+		reverse_proxy mailpit:8025
+	}
 
 	# Caddy replaces X-Forwarded-For by default, so a client cannot invent its address (rate limits).
 	@backend path /api/* /mock-gateway/*
@@ -16,6 +40,7 @@
 	# Vite puts a hash in these names, so a file never changes. A name of an older version gives 404
 	# and not index.html, which the browser would try to run as JavaScript.
 	handle /assets/* {
+		import security_headers
 		root * /srv
 		@found file
 		header @found Cache-Control "public, max-age=31536000, immutable"
@@ -23,6 +48,7 @@
 	}
 
 	handle {
+		import security_headers
 		root * /srv
 		# Always ask for the newest index.html, because it names the current files.
 		header Cache-Control "no-cache"

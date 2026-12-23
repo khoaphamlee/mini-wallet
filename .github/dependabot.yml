@@ -43,3 +43,14 @@ updates:
       # The project stays on Java 21, a version with long-term support.
       - dependency-name: eclipse-temurin
         update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    ignore:
+      # A new major version of PostgreSQL cannot read the files of the old one. It needs a plan.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']

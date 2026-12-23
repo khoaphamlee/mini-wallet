@@ -27,7 +27,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # After a change in pom.xml, start with the libraries of an earlier run. Downloading all of them again
+      # often fails, because Maven Central limits how much the servers of GitHub may download (HTTP 429).
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ hashFiles('backend/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       # Runs Spotless check, unit tests and Testcontainers-based integration tests.
       - name: Build and test
@@ -67,13 +76,11 @@ jobs:
       - name: Type check and build
         run: npm run build
 
-  # Builds the production images, so a broken Dockerfile is found before the merge.
-  images:
-    name: image (${{ matrix.image }})
+  # Builds the production images and starts them as on the server (deploy/compose.yaml), so a mistake in a
+  # Dockerfile, the proxy or a setting is found before the merge.
+  stack:
+    name: stack
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        image: [backend, frontend]
     steps:
       - uses: actions/checkout@v7
 
@@ -81,27 +88,53 @@ jobs:
 
       - uses: docker/build-push-action@v7
         with:
-          context: ${{ matrix.image }}
+          context: backend
+          load: true
+          tags: ghcr.io/khoaphamlee/mini-wallet/backend:ci
           # Layers that did not change come from the cache of an earlier run.
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          load: true
+          tags: ghcr.io/khoaphamlee/mini-wallet/frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+      - name: Start the whole application
+        working-directory: deploy
+        run: |
+          ./create-env.sh http://localhost
+          echo "IMAGE_TAG=ci" >> .env
+          docker compose up -d --no-build --wait
+
+      - name: Check it from outside
+        working-directory: deploy
+        run: python3 smoke_test.py
+
+      - name: Show the logs
+        if: failure()
+        working-directory: deploy
+        run: docker compose logs --tail 200
 
   # The only check that the branch ruleset requires. It must run even if a job above fails, because
   # GitHub treats a skipped required check as passed.
   build:
     name: build
     if: always()
-    needs: [backend, frontend, images]
+    needs: [backend, frontend, stack]
     runs-on: ubuntu-latest
     steps:
       - name: Check that every job succeeded
         env:
           BACKEND: ${{ needs.backend.result }}
           FRONTEND: ${{ needs.frontend.result }}
-          IMAGES: ${{ needs.images.result }}
+          STACK: ${{ needs.stack.result }}
         run: |
-          echo "backend: $BACKEND, frontend: $FRONTEND, images: $IMAGES"
-          [ "$BACKEND" = success ] && [ "$FRONTEND" = success ] && [ "$IMAGES" = success ]
+          echo "backend: $BACKEND, frontend: $FRONTEND, stack: $STACK"
+          [ "$BACKEND" = success ] && [ "$FRONTEND" = success ] && [ "$STACK" = success ]
 
   # Only what was merged and passed every check gets published. This is the only job that may write
   # packages, and it never runs for a pull request.

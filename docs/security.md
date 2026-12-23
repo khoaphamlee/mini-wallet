@@ -25,7 +25,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 ## A02 Security Misconfiguration
 
 - **Protection:** production secrets come from environment variables, and the application does not start without them. The mock gateway only exists in the profiles `local` and `demo`. Actuator shows only `health` and `info`; in production also metrics, and all of it on port 8081, which is not published. CORS allows only the frontend. Errors never contain a stack trace.
-- **Response headers:** `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` on HTTPS. These are for the API. The frontend is served by Caddy from week 11, which must add its own.
+- **Response headers:** `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` on HTTPS. These are for the API. Caddy adds its own for the frontend (`frontend/Caddyfile`); its `Content-Security-Policy` only allows files from the same address. In production only Caddy can be reached from outside, and Redis has a password.
 - **Shown by:** `SecurityHeadersTests`, `MockGatewayProfileTests`, `GlobalExceptionHandlerTests`, `application-prod.yaml`.
 - **Open risks:** production is not set up yet: headers of the frontend, network access and passwords of Redis and PostgreSQL ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)).
 
@@ -39,7 +39,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 - **Protection:** passwords and PINs are hashed with BCrypt. Refresh tokens are 256 random bits, and only their hash is stored. JWTs are signed with HS256, and the application refuses a key shorter than 32 bytes. Signatures of callbacks are compared in constant time.
 - **Shown by:** `RegistrationApiTests`, `UserPinTests`, `RefreshTokenServiceTests`, `JwtProperties`, `MockGatewaySigner`.
-- **Open risks:** a PIN has only 6 digits. Whoever steals the database can try all of them against a hash; BCrypt only makes it slower. HTTPS comes with the deployment in week 11.
+- **Open risks:** a PIN has only 6 digits. Whoever steals the database can try all of them against a hash; BCrypt only makes it slower. HTTPS is switched on by the domain name in `deploy/.env` (#75 puts it on a server).
 
 ## A05 Injection
 

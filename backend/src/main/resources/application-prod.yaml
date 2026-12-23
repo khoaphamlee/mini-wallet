@@ -22,12 +22,13 @@ spring:
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
     properties:
-      "[mail.smtp.auth]": true
-      # Refuse to send the password and the emails without encryption.
-      "[mail.smtp.starttls.required]": true
+      # Refuse to send the password and the emails without encryption. Only switch these off for a mail
+      # server in the same private network, such as Mailpit in deploy/compose.yaml.
+      "[mail.smtp.auth]": ${MAIL_AUTH:true}
+      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS_REQUIRED:true}
 
 management:
   server:

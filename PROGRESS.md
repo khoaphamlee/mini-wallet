@@ -61,8 +61,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 - [ ] Week 11 — Deployment and monitoring (GitHub milestone "Week 11 – Deployment and monitoring"). #55 is split over #71–#74
   - [x] [#70] Docker images for backend and frontend (PR #77)
   - [x] [#71] Metrics and JSON logs (NFR-8) (PR #78)
-  - [x] [#72] Separate database users and audit log retention
-  - [ ] [#73] Production Compose file with Caddy and HTTPS
+  - [x] [#72] Separate database users and audit log retention (PR #79)
+  - [x] [#73] Production Compose file with Caddy and HTTPS
   - [ ] [#74] Prometheus, Grafana and alerts
   - [ ] [#75] Deploy to a VPS with automatic rollback
   - [ ] [#76] Nightly database backups with a tested restore
@@ -93,6 +93,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Production stack (#73)**
+
+- `deploy/compose.yaml` is the whole application. `deploy/smoke_test.py` checks it from outside, in CI for every pull request (job `stack`). It creates users, so it must not run on the server.
+- The callback of the mock gateway goes to `localhost` inside the container (`callback-base-url`). With the public address it would leave the server and come back, and fail with a certificate that Java does not trust.
+- `create-env.sh` never replaces an existing `.env`: PostgreSQL and RabbitMQ keep the passwords of their first start.
+- `/actuator` is not passed on by Caddy. The path shows the frontend.
+- For #75: only give the domain an IPv4 address (A record). Docker would show all IPv6 clients to Caddy with one internal address, and they would share one rate limit.
+- The job `backend` caches Maven libraries with `restore-keys`. `cache: maven` of setup-java starts from nothing after every change in `pom.xml`, and Maven Central then often answers 429.
 
 **Database users (#72, ADR 0009)**
 
@@ -151,7 +160,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - A new limited endpoint needs a constant in `RateLimit` and `@RateLimited` on the controller method. `Scope.USER` only works on endpoints that need a token.
 - Tests run without the limits (`src/test/resources/config/application.yaml`). `RateLimitApiTests`, `ClientIpTests` and `TransferWithoutRedisTests` turn them on. For a manual check with `spring-boot:test-run`, add `-Dspring-boot.run.arguments=--app.rate-limit.enabled=true`.
 - Bucket4j has no module for Spring Data Redis, so `RateLimiter` passes it the native Lettuce connection. Check this when Lettuce or Bucket4j gets a new major version.
-- Week 11: Caddy must be the only way to reach the port of the application, and must set `X-Forwarded-For` (its default).
+- Caddy is the only way to reach the port of the application (`deploy/compose.yaml`), and it replaces `X-Forwarded-For`.
 
 **Auth behaviour**
 
@@ -261,7 +270,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `NotificationService` saves the event in `processed_events`, sends the email, then commits. The database connection is held while the mail server answers (at most 5 s per step), by one listener thread only.
 - The email contains the recipient's own name, the masked name of the sender, and the note as plain text. Errors of the mail server are logged without their cause, because they repeat the address.
 - A message is tried again after 2, 10 and 50 seconds, which blocks the messages behind it. A mail server that is down for longer sends messages to `notification.money-received.dead`. To send one again, set its outbox event back to `NEW`: it was not saved as processed.
-- Which mail service to use in production is still open (week 11): `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`. The mail server must support STARTTLS.
+- The demo sends no real emails, because addresses are not verified (#73). A real mail server needs verified addresses first, and `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` and STARTTLS.
 - Only tests that import `RabbitMqConfiguration` start RabbitMQ. Listeners are off in tests; `NotificationTests` turns them on and reads the emails from Mailpit.
 
 **Transaction history behaviour**
@@ -279,7 +288,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - All API calls go through `request` in `src/api/client.ts`. It adds the token, refreshes it on 401 and throws `ApiError` with the backend's `code`. Texts are chosen by `code` in `errorMessages.ts`, never from `title` or `detail`.
 - Tokens are only in a variable in `src/api/session.ts`, so reloading the page logs the user out (acceptance criterion of #17).
 - Only one refresh runs at a time, and a late 401 uses the tokens that are already there. The backend treats a reused refresh token as theft and ends every session of the user. Only a 401 from the refresh ends the session in the browser; a 503 or network error does not.
-- The app calls `/api` on its own origin. Vite passes it to `localhost:8080` in development; Caddy will do it in production (week 11). The port must stay 5173, because the backend checks the `Origin` header against `app.cors.allowed-origins`.
+- The app calls `/api` on its own origin. Vite passes it to `localhost:8080` in development; Caddy does it in production. The port must stay 5173, because the backend checks the `Origin` header against `app.cors.allowed-origins`.
 - Forms use browser validation for simple rules. The backend decides the rest, and its `errors` list marks the wrong fields.
 - `TransferPage` keeps all steps in one component, so the attempt survives going back. The idempotency key is created when the user confirms recipient, amount and note. It stays the same for retries, a wrong PIN, and the same content confirmed again; other content gets a new key.
 - After `NETWORK_ERROR`, `DUPLICATE_REQUEST` or an unknown error, the money may already have been sent. The page then only offers "Thử lại" with the same key. Limitation: reloading the page there loses the key, so the user has to check the balance (from #20, the history).
@@ -290,7 +299,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `TopupPage` opens the payment page in a new tab, because leaving the app loses the tokens in memory. It checks the result when the user comes back (`visibilitychange` or `focus`) or presses the button. Leaving the page is harmless: the order stays in the history as "Đang chờ".
 - A top-up keeps its idempotency key for the same amount. After a failed payment there is a new key, because the old one would return the failed order.
 - `useLoad` ignores answers that arrive after a newer request, so a slow page cannot replace the one the user asked for later.
-- CI: the jobs `backend`, `frontend` and `images` run in parallel. `build`, the only check that the ruleset requires, succeeds only if all of them do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
+- CI: the jobs `backend`, `frontend` and `stack` run in parallel. `build`, the only check that the ruleset requires, succeeds only if all of them do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
 
 **Tests**
 
@@ -309,7 +318,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 410 backend tests passed with #71, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 425 backend tests passed with #73, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token. This also applies to the role: an admin who loses it keeps admin access until the token expires.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).

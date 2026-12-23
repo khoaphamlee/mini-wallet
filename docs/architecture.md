@@ -293,13 +293,18 @@ flowchart LR
     health -->|DOWN| rollback[Quay về image trước]
 ```
 
-Trên VPS, `docker-compose.yml` gồm: `caddy` (kèm sẵn file tĩnh của frontend), `backend`, `postgres`, `redis`, `rabbitmq`, `prometheus`, `grafana`. Chỉ `caddy` mở cổng 80 và 443 ra ngoài.
+Trên VPS, `deploy/compose.yaml` gồm: `caddy` (kèm sẵn file tĩnh của frontend), `backend`, `postgres`, `redis`, `rabbitmq`, `mailpit`; `prometheus` và `grafana` thêm sau (#74). Chỉ `caddy` mở cổng 80 và 443 ra ngoài. Cách chạy: [`deploy/README.md`](../deploy/README.md).
+
+- `caddy` và `backend` ở mạng `web`. PostgreSQL, Redis và RabbitMQ ở mạng `data`, là mạng nội bộ: không vào được từ ngoài, và cũng không gọi ra ngoài được.
+- Container không chạy bằng quyền root (trừ lúc PostgreSQL, Redis, RabbitMQ khởi động), file hệ thống của `caddy` và `backend` chỉ đọc, và mọi container đều có giới hạn RAM.
+- Bản demo **không gửi email thật**. Địa chỉ email chưa được xác minh, nên ai cũng có thể đăng ký bằng email của người khác và dùng app để gửi thư rác. Mọi email vào Mailpit, xem ở `/mail/`, có mật khẩu.
+- CI dựng cả hệ thống này và kiểm tra từ bên ngoài bằng `deploy/smoke_test.py` trước mỗi lần merge.
 
 | Môi trường | Spring profile | Ghi chú |
 | --- | --- | --- |
 | Máy local | `local` | docker-compose chỉ chạy hạ tầng, backend chạy trong IDE. Bật cổng thanh toán giả lập, Mailpit |
 | CI | `test` | Testcontainers dựng PostgreSQL, Redis, RabbitMQ |
-| VPS | `prod` | Secrets qua biến môi trường. Cổng giả lập bật bằng profile `demo` (`prod,demo`) để người xem thử được, cần thêm biến `MOCK_GATEWAY_BASE_URL` và `MOCK_GATEWAY_SECRET` |
+| VPS | `prod` | Secrets qua biến môi trường. Cổng giả lập bật bằng profile `demo` (`prod,demo`) để người xem thử được, cần thêm biến `MOCK_GATEWAY_BASE_URL` và `MOCK_GATEWAY_SECRET`. Email vào Mailpit |
 
 ## 11. Đáp ứng yêu cầu phi chức năng
 
