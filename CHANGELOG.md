@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-23
+
+First release (MVP): a user can register, top up through a mock payment gateway, send money by phone number and review the history, in the browser or through the REST API. It runs locally only; there is no public deployment yet.
+
+### Added
+
+**Accounts**
+
+- Registration with email and Vietnamese phone number; each account gets a wallet
+- Login with JWT access tokens (15 minutes) and refresh tokens that work only once (7 days)
+- Transaction PIN, locked for 15 minutes after 5 wrong attempts
+
+**Money**
+
+- Top-ups from 10,000 to 50,000,000 VND through a mock gateway with an HMAC-signed callback
+- Transfers by phone number, from 1,000 to 20,000,000 VND each and at most 50,000,000 VND per day
+- Recipient lookup that shows only a masked name
+- Transaction history with filters and pagination
+- Double-entry ledger for every successful transaction
+
+**Correctness**
+
+- Row locks taken in a fixed order, so parallel transfers neither overdraw a wallet nor deadlock. Tested with 100 parallel transfers through the API
+- `Idempotency-Key` for top-ups and transfers, tracked in Redis and backed by a unique constraint in PostgreSQL. Transfers keep working while Redis is down
+
+**Web app**
+
+- Register, log in, set and change the PIN, top up, transfer and history, in Vietnamese, for phones and desktops, light and dark
+
+### Known issues
+
+- Registration returns 500 instead of 400 for a password longer than 72 bytes (possible with fewer than 72 characters if they have Vietnamese accents) and for a name with a NUL character. No account is created
+- A top-up that is never paid stays `PENDING`: the job that expires it is planned for week 10
+- There is no rate limiting yet, so registration and recipient lookup can be used to find out which phone numbers have an account
+- Reloading the web app logs the user out, because tokens are kept in memory only
+
+[0.1.0]: https://github.com/khoaphamlee/mini-wallet/releases/tag/v0.1.0
