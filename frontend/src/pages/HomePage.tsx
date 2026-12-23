@@ -1,48 +1,52 @@
-import { useEffect, useState } from 'react'
-import { getCurrentUser, logout, type User } from '../api/auth'
-import { errorMessage } from '../api/errorMessages'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { getCurrentUser, logout } from '../api/auth'
+import { getWallet } from '../api/wallet'
+import { formatVnd } from '../money'
+import { ErrorAlert } from './ErrorAlert'
+import { useLoad } from './useLoad'
 
-/** Only shows who is logged in. The balance and transfers come with #18. */
 export function HomePage() {
-  const [user, setUser] = useState<User | null>(null)
-  const [error, setError] = useState<unknown>(null)
+  const { data: user, error: userError } = useLoad(getCurrentUser)
+  const { data: wallet, error: walletError } = useLoad(getWallet)
   const [loggingOut, setLoggingOut] = useState(false)
-
-  useEffect(() => {
-    let left = false
-    getCurrentUser().then(
-      (loaded) => !left && setUser(loaded),
-      (caught) => !left && setError(caught),
-    )
-    return () => {
-      left = true
-    }
-  }, [])
 
   return (
     <main className="card">
       <h1>{user ? `Xin chào, ${user.fullName}` : 'Mini Wallet'}</h1>
-      {error !== null && (
-        <p className="alert" role="alert">
-          {errorMessage(error)}
-        </p>
+      <ErrorAlert error={userError ?? walletError} />
+
+      {wallet && (
+        <section aria-label="Ví của bạn">
+          <p className="hint">Số dư</p>
+          <p className="balance">{formatVnd(wallet.balance)}</p>
+          <p className="hint">Trạng thái: {wallet.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đang bị khóa'}</p>
+        </section>
       )}
-      {user && (
-        <p className="hint">
-          {user.email} · {user.phone}
-        </p>
-      )}
-      <button
-        type="button"
-        className="secondary"
-        disabled={loggingOut}
-        onClick={() => {
-          setLoggingOut(true)
-          void logout()
-        }}
-      >
-        Đăng xuất
-      </button>
+
+      <div className="actions">
+        {user?.pinSet && wallet?.status === 'ACTIVE' && (
+          <Link className="button" to="/transfer">
+            Chuyển tiền
+          </Link>
+        )}
+        {user && (
+          <Link className={user.pinSet ? 'button secondary' : 'button'} to="/pin">
+            {user.pinSet ? 'Đổi mã PIN' : 'Đặt mã PIN để chuyển tiền'}
+          </Link>
+        )}
+        <button
+          type="button"
+          className="secondary"
+          disabled={loggingOut}
+          onClick={() => {
+            setLoggingOut(true)
+            void logout()
+          }}
+        >
+          Đăng xuất
+        </button>
+      </div>
     </main>
   )
 }

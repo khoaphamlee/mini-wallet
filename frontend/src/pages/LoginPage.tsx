@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import { login } from '../api/auth'
-import { errorMessage } from '../api/errorMessages'
+import { ErrorAlert } from './ErrorAlert'
 import { TextField } from './TextField'
 import { useSubmit } from './useSubmit'
 
@@ -19,11 +19,7 @@ export function LoginPage() {
           Đăng ký thành công. Mời bạn đăng nhập.
         </p>
       )}
-      {error !== null && (
-        <p className="alert" role="alert">
-          {errorMessage(error)}
-        </p>
-      )}
+      <ErrorAlert error={error} />
       <form onSubmit={onSubmit}>
         <TextField
           label="Email"

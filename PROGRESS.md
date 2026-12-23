@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #17. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #18. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is in progress: #15 to #17 are done, #18 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–7 of the 12-week plan are done. Week 8 (history and MVP release) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -32,14 +32,11 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#12] Recipient lookup by phone (US-07) (PR #34)
   - [x] [#13] Transfer with ordered pessimistic locks (US-08) (PR #35)
   - [x] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11) (PR #36)
-
-### In progress
-
-- [ ] Week 7 — Idempotency and frontend
+- [x] Week 7 — Idempotency and frontend
   - [x] [#15] Idempotency-Key with Redis (US-09), ADR 0007 (PR #37)
   - [x] [#16] Concurrency test: 100 parallel transfers (NFR-1) (PR #38)
-  - [x] [#17] Frontend: project setup and login page
-  - [ ] [#18] Frontend: home and transfer screens
+  - [x] [#17] Frontend: project setup and login page (PR #39)
+  - [x] [#18] Frontend: home and transfer screens
 
 ### Not started
 
@@ -162,12 +159,16 @@ These are settled and already in the code, but not written in `docs/` (or only p
 **Frontend**
 
 - `frontend/`: React 19, TypeScript, Vite, React Router, plain CSS, no state or UI library. Lint with oxlint (from the Vite template), tests with Vitest and Testing Library. Texts on the page are in Vietnamese; code and comments are in English.
-- All API calls go through `request` in `src/api/client.ts`. It adds the token, refreshes it on 401 and throws `ApiError` with the backend's `code`. Texts are chosen by `code` in `errorMessages.ts`, never from `title` or `detail`. Add the codes for transfers there in #18.
+- All API calls go through `request` in `src/api/client.ts`. It adds the token, refreshes it on 401 and throws `ApiError` with the backend's `code`. Texts are chosen by `code` in `errorMessages.ts`, never from `title` or `detail`.
 - Tokens are only in a variable in `src/api/session.ts`, so reloading the page logs the user out (acceptance criterion of #17).
 - Only one refresh runs at a time, and a late 401 uses the tokens that are already there. The backend treats a reused refresh token as theft and ends every session of the user. Only a 401 from the refresh ends the session in the browser; a 503 or network error does not.
 - The app calls `/api` on its own origin. Vite passes it to `localhost:8080` in development; Caddy will do it in production (week 11). The port must stay 5173, because the backend checks the `Origin` header against `app.cors.allowed-origins`.
 - Forms use browser validation for simple rules. The backend decides the rest, and its `errors` list marks the wrong fields.
-- `HomePage` only shows the user's name until #18.
+- `TransferPage` keeps all steps in one component, so the attempt survives going back. The idempotency key is created when the user confirms recipient, amount and note. It stays the same for retries, a wrong PIN, and the same content confirmed again; other content gets a new key.
+- After `NETWORK_ERROR`, `DUPLICATE_REQUEST` or an unknown error, the money may already have been sent. The page then only offers "Thử lại" with the same key. Limitation: reloading the page there loses the key, so the user has to check the balance (from #20, the history).
+- The amount range (BR-04) is also checked in the browser (`src/money.ts`), so the user learns it before entering the PIN. `30.000` is read as 30,000; `30,5` or `1.5` is refused.
+- `PinPage` sets the first PIN and changes it (US-04). No issue covered this screen, and without a PIN nobody can transfer. The home page offers a transfer only with a PIN and an active wallet.
+- The balance is loaded when the home page opens; money received meanwhile shows up on the next visit.
 - CI: the jobs `backend` and `frontend` run in parallel. `build`, the only check that the ruleset requires, succeeds only if both do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
 
 **Tests**
@@ -186,7 +187,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 227 backend tests passed with #16, and all 19 frontend tests with #17.
+- **Failing tests:** none known. All 227 backend tests passed with #16, and all 43 frontend tests with #18.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -202,8 +203,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #17 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/frontend-transfer`.
-2. Implement **#18**: home and transfer screens. A user also needs a way to set the first PIN before a transfer.
-3. Then #19 (transaction history API), #20 and the `v0.1.0` release (#21).
+1. After the #18 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transaction-history`.
+2. Implement **#19**: transaction history API with filters and pagination (US-10).
+3. Then #20 (history screen, and the top-up flow from the home page) and the `v0.1.0` release (#21).
 4. Housekeeping when convenient: add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

@@ -1,15 +1,17 @@
 import { vi } from 'vitest'
 
-export type Call = { path: string; token: string | null; body: unknown }
-type Answer = { status: number; body?: unknown }
+export type Call = { path: string; token: string | null; idempotencyKey: string | null; body: unknown }
+export type Answer = { status: number; body?: unknown }
 
-/** Replaces `fetch` with a small fake backend and records every call. */
+/** Replaces `fetch` with a small fake backend and records every call. Throw in `answer` for a lost connection. */
 export function fakeBackend(answer: (call: Call) => Answer | Promise<Answer>): Call[] {
   const calls: Call[] = []
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const headers = new Headers(init.headers)
     const call: Call = {
       path: url.replace('/api/v1', ''),
-      token: new Headers(init.headers).get('Authorization')?.replace('Bearer ', '') ?? null,
+      token: headers.get('Authorization')?.replace('Bearer ', '') ?? null,
+      idempotencyKey: headers.get('Idempotency-Key'),
       body: init.body ? JSON.parse(String(init.body)) : undefined,
     }
     calls.push(call)
