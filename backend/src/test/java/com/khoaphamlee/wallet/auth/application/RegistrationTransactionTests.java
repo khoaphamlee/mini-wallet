@@ -91,8 +91,9 @@ class RegistrationTransactionTests {
         anotherRequestRegistersFirst(email, randomPhone());
 
         assertThatThrownBy(() -> registrationService.register(email, randomPhone(), "Test User", "Password1"))
-                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.errorCode())
-                        .isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS));
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS));
     }
 
     @Test
@@ -101,8 +102,9 @@ class RegistrationTransactionTests {
         anotherRequestRegistersFirst(randomEmail(), phone);
 
         assertThatThrownBy(() -> registrationService.register(randomEmail(), phone, "Test User", "Password1"))
-                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.errorCode())
-                        .isEqualTo(ErrorCode.PHONE_ALREADY_EXISTS));
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.PHONE_ALREADY_EXISTS));
     }
 
     /** Hashing happens after the duplicate checks, so a user saved at that moment gets past them. */

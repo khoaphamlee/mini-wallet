@@ -59,7 +59,7 @@ public class PaymentOrder implements Persistable<UUID> {
     @Column(name = "payment_url", nullable = false, length = 500)
     private String paymentUrl;
 
-    /** The callback that decided the result, as JSON. Ignored callbacks do not overwrite it. */
+    /** The callback that decided the result, or paid too late, as JSON. Ignored ones do not overwrite it. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "raw_callback")
     private String rawCallback;
@@ -106,6 +106,25 @@ public class PaymentOrder implements Persistable<UUID> {
     /** For a callback that arrives after {@code expiresAt}. */
     public void markExpired(String providerRef, String rawCallback) {
         close(PaymentOrderStatus.EXPIRED, providerRef, rawCallback);
+    }
+
+    /** For the expiry job: no callback has arrived. */
+    public void markExpired() {
+        close(PaymentOrderStatus.EXPIRED, null, null);
+    }
+
+    /** The expiry job closed this order, and no payment for it is known yet. */
+    public boolean isExpiredWithoutPayment() {
+        return status == PaymentOrderStatus.EXPIRED && providerRef == null;
+    }
+
+    /** Keeps a payment that arrived after the expiry job, so the money to refund can be found. */
+    public void recordLatePayment(String providerRef, String rawCallback) {
+        if (!isExpiredWithoutPayment()) {
+            throw new IllegalStateException("Payment order " + id + " cannot take a late payment");
+        }
+        this.providerRef = providerRef;
+        this.rawCallback = rawCallback;
     }
 
     private void close(PaymentOrderStatus newStatus, String providerRef, String rawCallback) {
