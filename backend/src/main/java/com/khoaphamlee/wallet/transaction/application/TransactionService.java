@@ -7,6 +7,8 @@ import com.khoaphamlee.wallet.transaction.domain.ReferenceCode;
 import com.khoaphamlee.wallet.transaction.domain.Transaction;
 import com.khoaphamlee.wallet.transaction.infra.TransactionRepository;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -44,6 +46,30 @@ public class TransactionService {
                 topup.idempotencyKey(),
                 topup.requestHash());
         // Flush now: the row must exist before the caller inserts rows that refer to it.
+        return TransactionSummary.from(transactions.saveAndFlush(transaction));
+    }
+
+    /**
+     * Saves a {@code SUCCESS} transfer inside the database transaction that moves the money.
+     *
+     * @throws org.springframework.dao.DataIntegrityViolationException if the user already used this
+     *     idempotency key; see {@link #createPendingTopup}
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public TransactionSummary createTransfer(NewTransfer transfer) {
+        // PostgreSQL stores microseconds. Cut the rest now, so a repeated request returns the same value.
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        Transaction transaction = Transaction.completedTransfer(
+                ReferenceCode.generate(now),
+                transfer.fromWalletId(),
+                transfer.toWalletId(),
+                transfer.amount(),
+                transfer.note(),
+                transfer.createdBy(),
+                transfer.idempotencyKey(),
+                transfer.requestHash(),
+                now);
+        // Flush now: the row must exist before the ledger entries that refer to it.
         return TransactionSummary.from(transactions.saveAndFlush(transaction));
     }
 

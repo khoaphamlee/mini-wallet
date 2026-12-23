@@ -17,14 +17,11 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/**
- * A top-up or a transfer, mapped to {@code transactions}. {@code note} is used only by transfers and
- * will be mapped with them.
- */
+/** A top-up or a transfer, mapped to {@code transactions}. */
 @Entity
 @Table(name = "transactions")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA; application code uses pendingTopup()
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA; application code uses the factory methods
 public class Transaction {
 
     @Id
@@ -64,6 +61,10 @@ public class Transaction {
     @Column(name = "request_hash", nullable = false, length = 64)
     private String requestHash;
 
+    /** The sender's message. Only transfers can have one. */
+    @Column(length = 100)
+    private String note;
+
     /** Null unless {@code FAILED}. */
     @Enumerated(EnumType.STRING)
     @Column(name = "failure_reason", length = 50)
@@ -98,6 +99,36 @@ public class Transaction {
         return transaction;
     }
 
+    /**
+     * A transfer whose money moves in the same database transaction. It is never {@code PENDING}: it is
+     * saved as {@code SUCCESS}, or not at all.
+     */
+    public static Transaction completedTransfer(
+            String referenceCode,
+            UUID fromWalletId,
+            UUID toWalletId,
+            long amount,
+            String note,
+            UUID createdBy,
+            UUID idempotencyKey,
+            String requestHash,
+            Instant now) {
+        Transaction transaction = new Transaction();
+        transaction.referenceCode = referenceCode;
+        transaction.type = TransactionType.TRANSFER;
+        transaction.status = TransactionStatus.SUCCESS;
+        transaction.amount = amount;
+        transaction.fromWalletId = fromWalletId;
+        transaction.toWalletId = toWalletId;
+        transaction.note = note;
+        transaction.createdBy = createdBy;
+        transaction.idempotencyKey = idempotencyKey;
+        transaction.requestHash = requestHash;
+        transaction.createdAt = now;
+        transaction.completedAt = now;
+        return transaction;
+    }
+
     public void succeed(Instant now) {
         requirePending();
         status = TransactionStatus.SUCCESS;
@@ -120,6 +151,8 @@ public class Transaction {
 
     @PrePersist
     void onCreate() {
-        createdAt = Instant.now();
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
     }
 }

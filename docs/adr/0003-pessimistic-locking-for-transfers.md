@@ -16,7 +16,7 @@ Trong transaction chuyển tiền:
 1. Khóa cả hai ví bằng `SELECT ... FOR UPDATE` (Spring Data JPA: `@Lock(LockModeType.PESSIMISTIC_WRITE)`).
 2. **Luôn khóa ví có id nhỏ hơn trước**, bất kể ví nào là ví gửi, để tránh deadlock khi A chuyển B và B chuyển A cùng lúc.
 3. Kiểm tra số dư và hạn mức **sau khi đã khóa**.
-4. Đặt thời gian chờ khóa khoảng 3 giây (`jakarta.persistence.lock.timeout`). Quá thời gian thì trả 503 `SERVICE_BUSY`.
+4. Đặt thời gian chờ khóa 3 giây. Quá thời gian thì trả 503 `SERVICE_BUSY`. Khi làm #13, giá trị này được đặt bằng `lock_timeout` của PostgreSQL cho mọi connection (`spring.datasource.hikari.connection-init-sql`) thay cho `jakarta.persistence.lock.timeout`. Lý do: gợi ý của JPA chỉ áp dụng cho từng truy vấn, còn `lock_timeout` áp dụng cho mọi lần chờ khóa, kể cả khóa ngoại và UPDATE.
 5. Giữ `CHECK (type = 'SYSTEM' OR balance >= 0)` ở database làm lớp bảo vệ cuối.
 
 ## Các phương án đã cân nhắc

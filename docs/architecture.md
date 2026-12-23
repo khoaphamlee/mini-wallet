@@ -111,7 +111,9 @@ Các điểm quan trọng:
 - **Kiểm tra rẻ trước, khóa sau.** PIN, số tiền, tự chuyển cho mình được kiểm tra trước khi mở khóa, để không giữ khóa lâu.
 - **Kiểm tra số dư và hạn mức sau khi khóa.** Kiểm tra trước khi khóa là sai, vì giữa lúc đọc và lúc ghi có thể có request khác chen vào.
 - **Thứ tự khóa cố định.** Luôn khóa ví có id nhỏ hơn trước. A chuyển B và B chuyển A cùng lúc vẫn không deadlock (ADR 0003).
-- **Timeout khóa.** Đặt `jakarta.persistence.lock.timeout` khoảng 3 giây. Hết thời gian chờ thì trả lỗi tạm thời (503, `SERVICE_BUSY`) thay vì treo request.
+- **Timeout khóa.** `lock_timeout = '3s'` của PostgreSQL áp dụng cho mọi connection, nên cũng có tác dụng với callback nạp tiền và kiểm tra PIN. Hết thời gian chờ, hoặc PostgreSQL phát hiện deadlock, thì trả lỗi tạm thời (503, `SERVICE_BUSY`) thay vì treo request.
+- **Trùng key cùng lúc.** Request thứ hai chờ khóa ví, rồi có thể thấy số dư không đủ vì request đầu đã chuyển hết tiền. Vì vậy khi transaction thất bại, service tìm giao dịch đã có theo key trước khi trả lỗi.
+- **Ví bị khóa.** `POST /transfers` trả `WALLET_LOCKED` cho cả ví gửi và ví nhận (US-08), còn tra cứu người nhận trả `RECIPIENT_NOT_FOUND`.
 - **Lỗi trong transaction.** Mọi exception làm rollback toàn bộ. Không có trạng thái nửa vời: hoặc đủ giao dịch, ledger, số dư, outbox, hoặc không có gì.
 - **Khi có lỗi.** Mọi request lỗi đều không trừ tiền, nên key trong Redis bị xóa để client gửi lại được (xem mục 5).
 

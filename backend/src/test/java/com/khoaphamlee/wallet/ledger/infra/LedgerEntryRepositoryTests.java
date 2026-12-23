@@ -12,10 +12,10 @@ class LedgerEntryRepositoryTests {
 
     /** Add new read methods to this list on purpose; never add one that updates or deletes. */
     @Test
-    void repositoryOnlyInserts() {
+    void repositoryOnlyInsertsAndReads() {
         assertThat(LedgerEntryRepository.class.getMethods())
                 .extracting(Method::getName)
-                .containsExactly("saveAll");
+                .containsExactlyInAnyOrder("saveAll", "findByTransactionIdAndWalletId");
     }
 
     @Test

@@ -93,7 +93,7 @@ Base path `/api/v1`. JSON in and out. Amounts are integers in VND. Timestamps ar
 | `POST /topups` | Bearer + `Idempotency-Key` | 201 `TopupResponse` with `paymentUrl` | 400, 403 `WALLET_LOCKED`, 404 `WALLET_NOT_FOUND`, 409 `DUPLICATE_REQUEST`, 422 `AMOUNT_OUT_OF_RANGE` / `IDEMPOTENCY_KEY_REUSED` |
 | `POST /payments/mock-gateway/callback` | Public, HMAC signature | 200 `CallbackAck` | 400 `INVALID_SIGNATURE` / `AMOUNT_MISMATCH`, 404 `PAYMENT_ORDER_NOT_FOUND` |
 | `GET /recipients/lookup?phone=` | Bearer | 200 phone and masked name | 400, 401, 404 `RECIPIENT_NOT_FOUND` (also for a disabled user or a locked wallet) |
-| `POST /transfers` | Bearer + `Idempotency-Key` | 201 `TransactionResponse` | 403 PIN or `WALLET_LOCKED`, 409, 422 `INSUFFICIENT_BALANCE` / `DAILY_LIMIT_EXCEEDED` / `SELF_TRANSFER_NOT_ALLOWED`, 429, 503 `SERVICE_BUSY` |
+| `POST /transfers` | Bearer + `Idempotency-Key` | 201 `TransactionResponse` | 400, 403 PIN or `WALLET_LOCKED`, 404 `RECIPIENT_NOT_FOUND` / `WALLET_NOT_FOUND`, 409, 422 `INSUFFICIENT_BALANCE` / `DAILY_LIMIT_EXCEEDED` / `AMOUNT_OUT_OF_RANGE` / `SELF_TRANSFER_NOT_ALLOWED` / `IDEMPOTENCY_KEY_REUSED`, 429, 503 `SERVICE_BUSY` |
 | `GET /transactions` | Bearer | 200 `TransactionPage` (newest first, 20 per page, max 100) | 400 |
 | `GET /transactions/{id}` | Bearer | 200 `TransactionResponse` | 404 `TRANSACTION_NOT_FOUND` (also for other users' ids) |
 | `GET /admin/wallets/{id}` | `ADMIN` | 200 `AdminWalletResponse` | 403, 404 |
@@ -133,7 +133,7 @@ Rules: a module calls another only through its public services, never its reposi
 
 1. Cheap checks without locks: PIN, amount, recipient, not self.
 2. One database transaction: `SELECT ... FOR UPDATE` both wallets **in ascending id order** (ADR 0003, no deadlocks), then check wallet status, balance and daily limit, insert the transaction (`SUCCESS`), two ledger entries, update both balances, insert an outbox event.
-3. Lock timeout about 3 seconds, then 503 `SERVICE_BUSY`. Any exception rolls everything back.
+3. Lock timeout 3 seconds (PostgreSQL `lock_timeout` on every connection), then 503 `SERVICE_BUSY`. Any exception rolls everything back.
 
 ### Top-up
 

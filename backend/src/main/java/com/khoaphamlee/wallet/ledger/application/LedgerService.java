@@ -43,6 +43,19 @@ public class LedgerService {
                 .toList());
     }
 
+    /**
+     * The balance of a customer wallet right after a successful transaction.
+     *
+     * @throws IllegalStateException if that transaction has no entry with a balance for this wallet
+     */
+    @Transactional(readOnly = true)
+    public long getBalanceAfter(UUID transactionId, UUID walletId) {
+        return entries.findByTransactionIdAndWalletId(transactionId, walletId)
+                .map(LedgerEntry::getBalanceAfter)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No balance for wallet " + walletId + " in transaction " + transactionId));
+    }
+
     private static void requireBalanced(List<LedgerLine> lines) {
         if (lines.size() < MIN_LINES) {
             throw new IllegalArgumentException("A transaction needs at least two ledger lines, got " + lines.size());

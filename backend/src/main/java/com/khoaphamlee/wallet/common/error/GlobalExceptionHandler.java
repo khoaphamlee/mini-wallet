@@ -4,6 +4,7 @@ import com.khoaphamlee.wallet.common.web.TraceIdFilter;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -49,6 +50,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException ex) {
         ErrorCode errorCode = ErrorCode.ACCESS_DENIED;
+        return ResponseEntity.status(errorCode.status()).body(toProblem(errorCode, errorCode.title()));
+    }
+
+    /**
+     * A lock was not free within {@code lock_timeout}, or PostgreSQL stopped a deadlock (ADR 0003). The
+     * database transaction was rolled back, so the client can safely send the request again.
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> handleLockFailure(PessimisticLockingFailureException ex) {
+        log.warn("Could not get a database lock: {}", ex.getMostSpecificCause().getMessage());
+        ErrorCode errorCode = ErrorCode.SERVICE_BUSY;
         return ResponseEntity.status(errorCode.status()).body(toProblem(errorCode, errorCode.title()));
     }
 

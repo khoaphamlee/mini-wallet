@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #12. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #13. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–5 of the 12-week plan are done. Week 6 (transfers) is in progress: #11 and #12 are done, #13 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–5 of the 12-week plan are done. Week 6 (transfers) is in progress: #11 to #13 are done, #14 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -32,8 +32,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 - [ ] Week 6 — Transfer
   - [x] [#11] Set and change transaction PIN (US-04), including `GET /users/me` (PR #33)
-  - [x] [#12] Recipient lookup by phone (US-07)
-  - [ ] [#13] Transfer with ordered pessimistic locks (US-08)
+  - [x] [#12] Recipient lookup by phone (US-07) (PR #34)
+  - [x] [#13] Transfer with ordered pessimistic locks (US-08)
   - [ ] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
 
 ### Not started
@@ -90,7 +90,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - If a PIN exists and `currentPin` is missing, the answer is 400 `VALIDATION_ERROR` and it is not counted. If there is no PIN, `currentPin` is ignored.
 - The user row is locked (`findByIdForUpdate`) before the PIN is compared. Otherwise parallel requests would all read the same counter and get more than five guesses. `User` has no `@Version`, so any new code that updates a user must also use this lock, or it could overwrite the counter.
 - `noRollbackFor = BusinessException.class` keeps the counter when a wrong PIN throws. `verify` also uses `REQUIRES_NEW`, so the counter survives a rollback in the caller.
-- **For #13:** call `PinService.verify(userId, pin)` before opening the transfer transaction. Nested, it would hold two database connections.
+- Always call `PinService.verify(userId, pin)` before opening a database transaction, as transfers do. Nested, it would hold two database connections.
 
 **Recipient lookup behaviour**
 
@@ -99,14 +99,26 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - In a query string an unencoded `+` means a space. `PhoneNumber.normalize` strips it, so `?phone=+849...` works as well as `%2B849...`.
 - `NameMask` keeps the first and last word and masks the words between them (`NGUYEN V*** A`). With one or two words, the first is masked (`P*** Khoa`, `K***`), or the full name would be visible. Case and accents stay as registered.
 - Looking up your own number works; only the transfer itself returns `SELF_TRANSFER_NOT_ALLOWED` (#13).
-- **For #13:** the lookup takes no lock and is only a preview. The transfer must check both wallets again under the lock, where a locked recipient wallet returns 403 `WALLET_LOCKED`.
+- The lookup takes no lock and is only a preview. The transfer checks both wallets again under the lock, where a locked recipient wallet returns 403 `WALLET_LOCKED`.
+
+**Transfer behaviour**
+
+- `TransferService.transfer` is not `@Transactional`. Order: positive amount, valid phone, existing transfer with this key, PIN, recipient, not self, sender wallet. Then `TransactionTemplate` covers only `moveMoney`: both balances, the transaction row and two ledger entries.
+- `WalletService.transfer` locks both wallets, smaller id first, and checks status and balance after that. Ids are compared as text, because `UUID.compareTo` is signed and gives a different order than PostgreSQL. It returns both balances for the ledger.
+- Lock timeout: `SET lock_timeout = '3s'` on every connection (`connection-init-sql` in `application.yaml`), not the JPA hint from the first version of ADR 0003. It covers every lock wait, including foreign keys, the PIN check, top-up callbacks and Flyway migrations. `GlobalExceptionHandler` turns `PessimisticLockingFailureException` (timeout or deadlock) into 503 `SERVICE_BUSY`.
+- A transfer is saved as `SUCCESS` or not at all; it is never `PENDING` or `FAILED`.
+- Idempotency, database part only (Redis comes in #15): the hash is `SHA-256("TRANSFER|" + phone in +84 form + "|" + amount + "|" + note)`, without the PIN. After **any** business error inside the transaction, the service looks for an existing transfer with this key before it reports the error. Otherwise a double click that spends the whole balance would get `INSUFFICIENT_BALANCE` for a transfer that succeeded.
+- A repeated request rebuilds the answer from saved data: `balanceAfter` comes from the ledger through `LedgerService.getBalanceAfter`, not from the current wallet balance.
+- `WALLET_LOCKED` says in `detail` whether it is the sender's or the recipient's wallet. The acceptance criteria ask for this, so a sender who enters the PIN can learn that a recipient's wallet is locked; the lookup hides it. A disabled recipient gives `RECIPIENT_NOT_FOUND`.
+- The note is stripped, a blank note becomes null, and control characters are refused (PostgreSQL cannot store `\0`).
+- **For #14:** only `amount > 0` is checked now. Add the 1,000 to 20,000,000 range next to it. Check the daily total inside `moveMoney`, after `walletService.transfer` holds the sender's lock; an exception there rolls everything back. The note limit of 100 characters is already done.
 
 **Wallet behaviour**
 
 - The `wallet` module is in `com.khoaphamlee.wallet.wallet`. `auth` calls `WalletService`; `wallet` never imports `auth`.
 - `RegistrationService.register` saves the user, then calls `WalletService.createFor(userId)` in the same transaction. `createFor` uses `Propagation.MANDATORY`, so it fails outside a transaction, and returns nothing, so `auth` does not touch the `Wallet` entity. The call is outside the duplicate-user `catch` block.
 - `GET /wallets/me` takes the user id only from the token. A locked wallet stays visible (BR-08). A user without a wallet (an admin created by hand, or a local user registered before #7) gets 404 `WALLET_NOT_FOUND`; a GET never creates a wallet. There is no backfill migration because nothing is deployed yet.
-- `Wallet.version` is mapped with `@Version` for rare updates. Transfers (#13) still use pessimistic locks (ADR 0003).
+- `Wallet.version` is mapped with `@Version` for rare updates. Balance changes use pessimistic locks instead (ADR 0003).
 
 **Ledger behaviour**
 
@@ -117,7 +129,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Transaction and top-up behaviour**
 
-- The `transaction` module (`com.khoaphamlee.wallet.transaction`) owns the `transactions` table, because both `payment` and `transfer` write to it. It imports only `common`. Callers get a `TransactionSummary`, never the `Transaction` entity. `TransactionService.createPendingTopup` uses `Propagation.MANDATORY`. `Transaction` does not map `note` yet; transfers will (#13). `succeed` and `fail` only accept a `PENDING` transaction (BR-07).
+- The `transaction` module (`com.khoaphamlee.wallet.transaction`) owns the `transactions` table, because both `payment` and `transfer` write to it. It imports only `common`. Callers get a `TransactionSummary`, never the `Transaction` entity. `TransactionService.createPendingTopup` uses `Propagation.MANDATORY`. `succeed` and `fail` only accept a `PENDING` transaction (BR-07).
 - `TopupService.create` is not `@Transactional`. It checks the amount and looks for an existing order, checks the wallet, creates the payment URL (a real gateway may need a network call), then uses `TransactionTemplate` for the two INSERTs only.
 - Idempotency, database part only (Redis comes in #15): `IdempotencyKey.parse` (in `common.idempotency`) accepts only full UUIDs. The request hash is `SHA-256("TOPUP|" + amount)`; the prefix separates request types. The same key and amount return the existing order with 201 and its current status. Another amount returns 422 `IDEMPOTENCY_KEY_REUSED`. A race is caught as `DataIntegrityViolationException`, then the order is read again **after** the rollback; if there is none, the error is rethrown. Until #15, `DUPLICATE_REQUEST` is never returned and keys do not expire after 24 hours.
 - `PaymentOrder` ids are chosen by the application (the payment URL contains them), so it implements `Persistable` to avoid a SELECT before the INSERT. `expiresAt` is cut to microseconds, the precision PostgreSQL stores.
@@ -133,7 +145,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - New error codes: 400 `INVALID_SIGNATURE` and `AMOUNT_MISMATCH`, 404 `PAYMENT_ORDER_NOT_FOUND`. Nothing is saved in these cases.
 - An order past `expires_at` becomes `EXPIRED` and its transaction `FAILED` / `PAYMENT_EXPIRED`, even if the expiry job (week 10) has not run. If the wallet was locked after the order was created, BR-08 wins: the order is `PAID`, the transaction is `FAILED` / `WALLET_LOCKED`, and nothing is credited. If the payment succeeded, both cases log a WARN that asks for a manual refund. To find these payments: `PAID` orders with a `FAILED` transaction, and `EXPIRED` orders whose `raw_callback` has status `SUCCESS`.
 - `WalletService.creditIfActive` locks the wallet row and returns the new balance, or empty for a locked wallet. It does not throw in that case, because an exception would mark the caller's transaction as rollback-only. Do not load the same wallet earlier in the transaction: Hibernate could return that old copy. #13 must follow the same rule.
-- There is no lock timeout yet. #13 adds the 3-second timeout and 503 `SERVICE_BUSY` (ADR 0003); apply it to these two locks too.
+- The 3-second lock timeout (see "Transfer behaviour") also applies here: a callback that cannot get a lock returns 503, and the gateway can send it again.
 - `raw_callback` keeps the callback that decided the result, including its signature. Ignored callbacks do not overwrite it. `UNIQUE (provider_ref)` stops one payment from paying two orders; that returns 500 and rolls everything back.
 
 **Tests**
@@ -149,7 +161,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 168 tests passed locally with #12.
+- **Failing tests:** none known. All 199 tests passed locally with #13.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -166,8 +178,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #12 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transfer`.
-2. Implement **#13**: transfers with ordered pessimistic locks (US-08, ADR 0003). Read the acceptance criteria in the GitHub issue first. Use `PinService.verify` (#11) before the transaction, `UserService.findActiveByPhone` (#12), and the wallet row lock (#10). It also adds the 3-second lock timeout and 503 `SERVICE_BUSY`.
-3. Then #14 (transfer limits).
+1. After the #13 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transfer-limits`.
+2. Implement **#14**: transfer limits and business error codes (BR-04, BR-05, BR-11). See "For #14" under "Transfer behaviour".
+3. Then week 7: #15 (Redis idempotency) and #16 (100 parallel transfers).
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
