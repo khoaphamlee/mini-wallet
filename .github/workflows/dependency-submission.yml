@@ -4,7 +4,7 @@ name: Dependency submission
 # Tomcat with Spring Boot, would never cause a Dependabot alert. This sends GitHub the complete list.
 on:
   push:
-    branches: [main, security/owasp-review]
+    branches: [main]
 
 permissions:
   contents: read
