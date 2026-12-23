@@ -1,5 +1,7 @@
 package com.khoaphamlee.wallet.auth.application;
 
+import com.khoaphamlee.wallet.audit.application.AuditService;
+import com.khoaphamlee.wallet.audit.domain.AuditAction;
 import com.khoaphamlee.wallet.auth.domain.User;
 import com.khoaphamlee.wallet.auth.infra.UserRepository;
 import com.khoaphamlee.wallet.common.error.BusinessException;
@@ -22,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  * requests could all read the same counter and try far more than five PINs.
  *
  * <p>{@code noRollbackFor}: by default an exception rolls the transaction back, which would also undo
- * the counter update. A wrong PIN must be saved and reported as an error at the same time.
+ * the counter update and the audit log entry. A wrong PIN must be saved and reported as an error at
+ * the same time.
  */
 @Service
 public class PinService {
@@ -31,11 +34,13 @@ public class PinService {
 
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
     private final Clock clock;
 
-    public PinService(UserRepository users, PasswordEncoder passwordEncoder, Clock clock) {
+    public PinService(UserRepository users, PasswordEncoder passwordEncoder, AuditService auditService, Clock clock) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
         this.clock = clock;
     }
 
@@ -50,7 +55,8 @@ public class PinService {
     @Transactional(noRollbackFor = BusinessException.class)
     public void change(UUID userId, String currentPin, String newPin) {
         User user = lockUser(userId);
-        if (user.isPinSet()) {
+        boolean pinWasSet = user.isPinSet();
+        if (pinWasSet) {
             if (currentPin == null) {
                 throw new BusinessException(
                         ErrorCode.VALIDATION_ERROR, "currentPin is required to change an existing PIN");
@@ -58,6 +64,7 @@ public class PinService {
             check(user, currentPin);
         }
         user.changePin(passwordEncoder.encode(newPin));
+        auditService.record(pinWasSet ? AuditAction.PIN_CHANGED : AuditAction.PIN_SET, userId);
     }
 
     /**
@@ -91,6 +98,7 @@ public class PinService {
         user.recordWrongPin(now);
         if (user.isPinLockedAt(now)) {
             log.warn("PIN of user {} is locked until {}", user.getId(), user.getPinLockedUntil());
+            auditService.record(AuditAction.PIN_LOCKED, user.getId());
             throw new BusinessException(ErrorCode.PIN_LOCKED);
         }
         throw new BusinessException(ErrorCode.INVALID_PIN);

@@ -386,6 +386,19 @@ class TransferApiTests {
         assertNoMoneyMoved();
     }
 
+    /** Spring Security refuses to read such a header, which must not look like an error of the server. */
+    @Test
+    void malformedHeaderIsAValidationError() throws Exception {
+        mockMvc.perform(post("/api/v1/transfers")
+                        .header("Authorization", "Bearer " + jwtService.createAccessToken(sender.getId(), "CUSTOMER"))
+                        .header("Idempotency-Key", "key \u0080")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(recipient.getPhone(), 30_000, null, PIN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        assertNoMoneyMoved();
+    }
+
     /** Another transaction keeps the recipient's wallet locked for longer than the lock timeout. */
     @Test
     void busyWalletReturns503AfterTheLockTimeout() {

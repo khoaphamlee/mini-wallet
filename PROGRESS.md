@@ -45,8 +45,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 ### In progress
 
 - [ ] Week 9 — Security (GitHub milestone "Week 9 – Security")
-  - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008
-  - [ ] [#46] Audit log for logins and PIN changes
+  - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008 (PR #50)
+  - [x] [#46] Audit log for logins and PIN changes
   - [ ] [#47] Admin: view, lock and unlock wallets (US-11), needs #46
   - [ ] [#48] Cross-access tests for every endpoint (NFR-6)
   - [ ] [#49] OWASP Top 10 review and dependency scanning, last
@@ -65,7 +65,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - Java 21, Spring Boot 4.1.2, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
 - Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
-- Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9); `outbox_events` and `audit_logs` later. Never edit a migration that has run.
+- Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9), `V3` adds `audit_logs` (#46); `outbox_events` later. Never edit a migration that has run.
 - Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
 - The JVM runs in **UTC**: `TimeZone.setDefault` in `WalletApplication.main` and `-Duser.timezone=UTC` in the Surefire `argLine`. Reason: Windows reports `Asia/Saigon`, which PostgreSQL 17 rejects. When JaCoCo is added, the `argLine` must become `@{argLine} -Duser.timezone=UTC`.
 - Profiles: `local` is the default (also used by tests and CI); `prod` reads secrets from environment variables (see SPEC.md §10). The local JWT secret in `application-local.yaml` is for development and tests only.
@@ -79,6 +79,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Audit log (#46)**
+
+- Call `AuditService.record` inside the transaction of the action (`MANDATORY`). A method that records a failure and then throws needs `noRollbackFor = BusinessException.class`, like `LoginService.login` and `PinService`.
+- If an entry cannot be saved, the action fails too. So nothing the client controls may break an entry: the user agent is cut to 300 characters and ignored if Spring Security refuses to read it. Otherwise a client could undo the counter of wrong PINs with a malformed header.
+- #47 adds `WALLET_LOCKED`, `WALLET_UNLOCKED` and maps `target_type` and `target_id`, which exist in the table but not yet in the entity.
+- Not logged on purpose: single wrong PINs, the email of a login for an unknown account, and requests refused by a rate limit.
 
 **Rate limits (#45, ADR 0008)**
 
@@ -217,12 +224,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 275 backend tests passed with #45, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 289 backend tests passed with #46, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
   - Any logged-in user can look up phone numbers one by one and see which are registered. Masked names limit what they learn, and the lookup is limited to 20 per minute per user (#45).
   - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
+  - `audit_logs` grows forever and holds IP addresses, which are personal data. Decide how long to keep them before real users exist (week 11).
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
   - No root `.gitattributes`. The Windows checkout uses CRLF, the Mac and CI use LF; consider `* text=auto eol=lf` (then `git add --renormalize .`). Running git from a Linux shell on the Windows checkout shows every file as modified; use Windows git or `git -c core.autocrlf=true status`.
@@ -233,6 +241,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Implement the week 9 issues in this order: #46, #47, #48, #49, each on its own branch from up-to-date `main`.
+1. Implement the week 9 issues in this order: #47, #48, #49, each on its own branch from up-to-date `main`.
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
