@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -24,7 +25,7 @@ import lombok.NoArgsConstructor;
  * {@code short} for the {@code SMALLINT} column.
  *
  * <p>Lombok generates the getters. There are deliberately no setters: state changes go through
- * methods with a business meaning (such as {@link #register}, and later {@code changePin}). Avoid
+ * methods with a business meaning (such as {@link #register} and {@link #changePin}). Avoid
  * {@code @Data} on entities: its {@code equals}, {@code hashCode} and {@code toString} misbehave with
  * JPA proxies and would print the password hash.
  */
@@ -33,6 +34,11 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED) // required by JPA; application code uses register()
 public class User {
+
+    /** Wrong PINs in a row that lock the PIN (BR-06). */
+    private static final int MAX_PIN_ATTEMPTS = 5;
+
+    private static final Duration PIN_LOCK_DURATION = Duration.ofMinutes(15);
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -98,5 +104,36 @@ public class User {
 
     public boolean isPinSet() {
         return pinHash != null;
+    }
+
+    public boolean isPinLockedAt(Instant now) {
+        return pinLockedUntil != null && now.isBefore(pinLockedUntil);
+    }
+
+    /** Stores the hash of a new PIN. The caller must already have checked the current PIN, if there is one. */
+    public void changePin(String newPinHash) {
+        pinHash = newPinHash;
+    }
+
+    /** BR-06: one correct PIN sets the counter back to 0. */
+    public void recordCorrectPin() {
+        pinFailedAttempts = 0;
+        pinLockedUntil = null;
+    }
+
+    /** BR-06: the fifth wrong PIN in a row locks the PIN for 15 minutes. */
+    public void recordWrongPin(Instant now) {
+        if (isPinLockedAt(now)) {
+            throw new IllegalStateException("A locked PIN must not be checked");
+        }
+        if (pinLockedUntil != null) {
+            // An earlier lock has ended, so the user gets five new attempts.
+            pinFailedAttempts = 0;
+            pinLockedUntil = null;
+        }
+        pinFailedAttempts++;
+        if (pinFailedAttempts >= MAX_PIN_ATTEMPTS) {
+            pinLockedUntil = now.plus(PIN_LOCK_DURATION);
+        }
     }
 }

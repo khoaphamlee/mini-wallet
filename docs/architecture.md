@@ -183,7 +183,8 @@ Phía frontend: tạo `Idempotency-Key` một lần khi mở form, giữ nguyên
 | --- | --- |
 | Xác thực | JWT access token (15 phút, ký HS256 bằng secret từ biến môi trường). Refresh token ngẫu nhiên 256 bit, lưu hash trong `refresh_tokens`, dùng một lần (xoay vòng) |
 | Phân quyền | Role `CUSTOMER`, `ADMIN`. `/api/v1/admin/**` chỉ cho `ADMIN`. Dữ liệu luôn lọc theo `userId` lấy từ token, không bao giờ lấy từ request |
-| Mật khẩu, PIN | BCrypt (cost 10). PIN sai 5 lần khóa 15 phút (BR-06) |
+| Mật khẩu | BCrypt (cost 10) |
+| PIN | BCrypt (cost 10). Lần sai thứ 5 liên tiếp trả `PIN_LOCKED` và khóa 15 phút (BR-06). Đổi PIN và chuyển tiền dùng chung bộ đếm. Dòng `users` được khóa trước khi so PIN, nên nhiều request song song không thử được quá 5 lần. Bộ đếm được commit dù request trả lỗi. Trong lúc khóa không so PIN nữa, PIN đúng cũng bị từ chối |
 | Rate limit | Bucket4j trên Redis: đăng nhập 5/phút mỗi IP, chuyển tiền 10/phút mỗi người dùng. Vượt thì 429 `RATE_LIMITED` |
 | Callback | Chỉ chấp nhận khi chữ ký HMAC hợp lệ và số tiền khớp `payment_orders.amount` |
 | CORS | Chỉ cho domain của frontend |

@@ -143,7 +143,13 @@ paths:
     put:
       tags: [Users]
       summary: Set or change the transaction PIN
-      description: '`currentPin` is required when a PIN already exists.'
+      description: |
+        `currentPin` is required when a PIN already exists; without it the request gets 400
+        `VALIDATION_ERROR` and does not count as a wrong PIN. It is ignored when no PIN exists.
+
+        A wrong `currentPin` returns 403 `INVALID_PIN`. The fifth wrong PIN in a row returns 403
+        `PIN_LOCKED` and locks the PIN for 15 minutes; during that time even the correct PIN is refused.
+        Transfers use the same counter.
       operationId: setPin
       requestBody:
         required: true
