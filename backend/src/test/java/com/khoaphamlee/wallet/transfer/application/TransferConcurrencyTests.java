@@ -158,6 +158,66 @@ class TransferConcurrencyTests {
         assertThat(balance(bobWallet)).isEqualTo(30_000);
     }
 
+    /**
+     * Three transfers of 20,000,000 pass the PIN check, then wait together for the sender's wallet. If
+     * the daily total were read before the lock, all three would see 0 and get through.
+     */
+    @Test
+    void parallelTransfersCannotExceedTheDailyLimit() throws Exception {
+        pinService.change(alice.getId(), null, PIN);
+        setBalance(aliceWallet, 100_000_000);
+
+        List<Future<ErrorCode>> futures = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(3)) {
+            transactionTemplate.executeWithoutResult(status -> {
+                jdbcTemplate.queryForList(
+                        "SELECT id FROM wallets WHERE id IN (?, ?) FOR UPDATE", UUID.class, aliceWallet, bobWallet);
+                for (int i = 0; i < 3; i++) {
+                    futures.add(executor.submit(() -> transfer(alice, bob, 20_000_000)));
+                }
+                waitUntilBlockedOnWallets(3);
+            });
+        }
+
+        List<ErrorCode> results = new ArrayList<>();
+        for (Future<ErrorCode> future : futures) {
+            results.add(future.get());
+        }
+        assertThat(results).containsExactlyInAnyOrder(null, null, ErrorCode.DAILY_LIMIT_EXCEEDED);
+        assertThat(balance(aliceWallet)).isEqualTo(60_000_000);
+        assertThat(balance(bobWallet)).isEqualTo(40_000_000);
+    }
+
+    private ErrorCode transfer(User from, User to, long amount) {
+        try {
+            transferService.transfer(
+                    new TransferCommand(from.getId(), UUID.randomUUID(), to.getPhone(), amount, null, PIN));
+            return null;
+        } catch (BusinessException ex) {
+            return ex.errorCode();
+        }
+    }
+
+    /**
+     * Asks PostgreSQL how many queries on wallets are waiting for a lock. Inside a transaction
+     * PostgreSQL keeps returning the first answer, so the snapshot is cleared before every check.
+     */
+    private void waitUntilBlockedOnWallets(int expected) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        Integer blocked = 0;
+        while (System.nanoTime() < deadline) {
+            jdbcTemplate.execute("SELECT pg_stat_clear_snapshot()");
+            blocked = jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                    WHERE wait_event_type = 'Lock' AND query ILIKE '%from wallets%'
+                    """, Integer.class);
+            if (blocked == expected) {
+                return;
+            }
+        }
+        throw new AssertionError("Expected " + expected + " blocked queries, but there are " + blocked);
+    }
+
     /** Returns null on success. Any error that is not a business error fails the test. */
     private ErrorCode moveMoney(UUID from, UUID to, long amount) {
         try {

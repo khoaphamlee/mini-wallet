@@ -11,6 +11,7 @@ import com.khoaphamlee.wallet.ledger.application.LedgerService;
 import com.khoaphamlee.wallet.transaction.application.NewTransfer;
 import com.khoaphamlee.wallet.transaction.application.TransactionService;
 import com.khoaphamlee.wallet.transaction.application.TransactionSummary;
+import com.khoaphamlee.wallet.transfer.domain.TransferPolicy;
 import com.khoaphamlee.wallet.wallet.application.TransferBalances;
 import com.khoaphamlee.wallet.wallet.application.WalletService;
 import java.util.List;
@@ -57,10 +58,7 @@ public class TransferService {
      * @throws BusinessException the reason why no money was moved
      */
     public TransferResult transfer(TransferCommand command) {
-        // The range from BR-04 comes with the transfer limits (#14).
-        if (command.amount() <= 0) {
-            throw new BusinessException(ErrorCode.AMOUNT_OUT_OF_RANGE, "Transfer amount must be positive");
-        }
+        TransferPolicy.requireAmountInRange(command.amount());
         UUID senderId = command.senderId();
         String toPhone = userService.normalizePhone(command.toPhone());
         String note = command.note() == null || command.note().isBlank()
@@ -98,6 +96,12 @@ public class TransferService {
         long amount = transfer.amount();
         TransferBalances balances = walletService.transfer(transfer.fromWalletId(), transfer.toWalletId(), amount);
         TransactionSummary transaction = transactionService.createTransfer(transfer);
+
+        // The sender's wallet is locked now, so no other transfer can change this total. This transfer is
+        // already part of it, and its own time decides the day, even right at midnight.
+        long sentToday = transactionService.sumTransfersSentOnDayOf(transfer.fromWalletId(), transaction.createdAt());
+        TransferPolicy.requireWithinDailyLimit(sentToday, amount);
+
         ledgerService.record(
                 transaction.id(),
                 List.of(

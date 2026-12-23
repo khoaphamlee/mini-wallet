@@ -299,6 +299,10 @@ paths:
         used again after fixing the problem.
 
         A locked sender or recipient wallet returns 403 `WALLET_LOCKED`.
+
+        One wallet can send at most 50,000,000 VND per calendar day in Vietnam. Over that limit the
+        request gets 422 `DAILY_LIMIT_EXCEEDED`; an amount outside the allowed range gets 422
+        `AMOUNT_OUT_OF_RANGE`.
       operationId: createTransfer
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'

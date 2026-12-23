@@ -2,6 +2,7 @@ package com.khoaphamlee.wallet.transaction.application;
 
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
+import com.khoaphamlee.wallet.common.time.VietnamTime;
 import com.khoaphamlee.wallet.transaction.domain.FailureReason;
 import com.khoaphamlee.wallet.transaction.domain.ReferenceCode;
 import com.khoaphamlee.wallet.transaction.domain.Transaction;
@@ -71,6 +72,21 @@ public class TransactionService {
                 now);
         // Flush now: the row must exist before the ledger entries that refer to it.
         return TransactionSummary.from(transactions.saveAndFlush(transaction));
+    }
+
+    /**
+     * The total of all {@code SUCCESS} transfers this wallet sent during one Vietnam calendar day
+     * (BR-05), including a transfer saved earlier in the caller's transaction.
+     *
+     * <p>{@code MANDATORY}: the total is only reliable while the caller's transaction holds the lock on
+     * this wallet. Without it, two transfers could both read the total before the other one is saved.
+     *
+     * @param moment any time during that day
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long sumTransfersSentOnDayOf(UUID fromWalletId, Instant moment) {
+        return transactions.sumSuccessfulTransfers(
+                fromWalletId, VietnamTime.startOfDay(moment), VietnamTime.startOfNextDay(moment));
     }
 
     /**
