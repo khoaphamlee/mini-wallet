@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-23, with #21. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, after release `v0.1.0`. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
 **Status:** weeks 1–8 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 9 (security) is next.
 
@@ -40,7 +40,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 - [x] Week 8 — History and MVP release
   - [x] [#19] Transaction history API with filters and pagination (US-10) (PR #41)
   - [x] [#20] Frontend: transaction history screen and top-up flow (PR #42)
-  - [x] [#21] Release `v0.1.0`
+  - [x] [#21] Release `v0.1.0` (PR #43)
 
 ### Not started
 
@@ -74,6 +74,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Auth behaviour**
 
+- The password limit is 72 **bytes** (`@MaxUtf8Bytes`), because that is what BCrypt takes; `@Size` counts characters. Every text field that reaches PostgreSQL must refuse the NUL character, which it cannot store: `\\P{Cntrl}*` for names and notes.
 - JWT claims: `iss = mini-wallet`, `sub` = user id, `role`, `iat`, `exp`. The `role` claim becomes the authority `ROLE_<role>`. Controllers read the user id with `@AuthenticationPrincipal Jwt` → `getSubject()`.
 - Public endpoints: `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/payments/mock-gateway/callback`, `/actuator/health/**`, `/error`. `/admin/**` needs `ADMIN`. Everything else needs a token.
 - Registration: email trimmed and lowercased; phone must match `^(0|84|\+84)[35789]\d{8}$` and is stored as `+84` + 9 digits; password 8–72 characters (BCrypt limit) with a letter and a digit. Duplicate checks run first, and a race is caught through the constraint names `users_email_key` / `users_phone_key`.
@@ -201,8 +202,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 249 backend tests passed with #19, and all 62 frontend tests with #20.
-- **Known bugs:** `POST /auth/register` returns 500 instead of 400 for a password longer than 72 UTF-8 bytes (`@Size` counts characters, BCrypt bytes) and for a full name with a NUL character. Reproduced on 2026-12-23, listed in `CHANGELOG.md`. Suggested branch: `fix/registration-validation`, failing tests first.
+- **Failing tests:** none known. All 259 backend tests passed after `v0.1.0`, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -218,8 +218,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Finish the release if `gh release view v0.1.0` finds nothing: after the pull request is merged and CI on `main` is green, tag that commit `v0.1.0`, create the GitHub release and close #21.
-2. Fix the known registration bugs (see above).
-3. Week 9: rate limiting, audit log, cross-access tests, OWASP Top 10 review. Create the GitHub issues first.
-4. Housekeeping when convenient: add `.gitattributes`.
-5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+1. Create the GitHub issues and a milestone for week 9: rate limiting, audit log, cross-access tests, OWASP Top 10 review.
+2. Implement them one by one, each on its own branch from up-to-date `main`.
+3. Housekeeping when convenient: add `.gitattributes`.
+4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

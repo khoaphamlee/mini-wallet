@@ -187,7 +187,7 @@ Các con số hiệu năng là mục tiêu tự đặt, sẽ đo lại ở tuầ
 | BR-09 | Lệnh nạp tiền treo | `PENDING` quá 15 phút thì chuyển sang `FAILED` |
 | BR-10 | Idempotency-Key | Bắt buộc với API tạo giao dịch. UUID, có hiệu lực 24 giờ, gắn với từng người dùng |
 | BR-11 | Ghi chú chuyển tiền | Tối đa 100 ký tự |
-| BR-12 | Mật khẩu | Tối thiểu 8 ký tự, có ít nhất một chữ và một chữ số |
+| BR-12 | Mật khẩu | Tối thiểu 8 ký tự, có ít nhất một chữ và một chữ số. Tối đa 72 byte UTF-8 (giới hạn của BCrypt) |
 | BR-13 | Token | Access token 15 phút, refresh token 7 ngày, refresh token dùng một lần |
 | BR-14 | Rate limit | Đăng nhập 5 lần/phút mỗi IP. Chuyển tiền 10 lần/phút mỗi người dùng |
 

@@ -15,6 +15,8 @@ import com.khoaphamlee.wallet.auth.infra.UserRepository;
 import com.khoaphamlee.wallet.common.web.TraceIdFilter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -100,6 +102,48 @@ class RegistrationApiTests {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("password")))
                 .andExpect(jsonPath("$.errors[*].field").value(hasItem("phone")));
+    }
+
+    /** BCrypt takes 72 bytes, and a Vietnamese letter with an accent has up to 3 bytes in UTF-8. */
+    @Test
+    void passwordLimitIsCountedInBytes() throws Exception {
+        String longest = "1a" + "ậ".repeat(23) + "b"; // 72 bytes, 26 characters
+        String email = randomEmail();
+        register(email, randomPhone(), "Pham Khoa", longest).andExpect(status().isCreated());
+        User saved = users.findByEmail(email).orElseThrow();
+        assertThat(passwordEncoder.matches(longest, saved.getPasswordHash())).isTrue();
+
+        register(randomEmail(), randomPhone(), "Pham Khoa", longest + "c")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("password"));
+    }
+
+    /** As JSON escapes: a NUL character, which PostgreSQL cannot store, and a line break. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Pham\\u0000Khoa", "Pham\\nKhoa"})
+    void nameWithControlCharactersIsRejected(String fullName) throws Exception {
+        register(randomEmail(), randomPhone(), fullName, "Password1")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("fullName"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Nguyễn Thị Ánh", "Nguye\u0302\u0303n A", "O'Brien-Lê", "Khoa 😀"})
+    void ordinaryNamesAreStoredUnchanged(String fullName) throws Exception {
+        String email = randomEmail();
+        register(email, randomPhone(), fullName, "Password1").andExpect(status().isCreated());
+
+        assertThat(users.findByEmail(email).orElseThrow().getFullName()).isEqualTo(fullName);
+    }
+
+    @Test
+    void emailWithNulCharacterIsRejected() throws Exception {
+        register("a\\u0000" + randomEmail(), randomPhone(), "Pham Khoa", "Password1")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("email"));
     }
 
     private ResultActions register(String email, String phone, String fullName, String password) throws Exception {

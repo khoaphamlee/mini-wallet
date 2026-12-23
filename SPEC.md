@@ -59,7 +59,7 @@ Roles: `CUSTOMER` (end user), `ADMIN` (operations: lock and unlock wallets), and
 | BR-09 | A top-up still `PENDING` after 15 minutes becomes `FAILED` |
 | BR-10 | `Idempotency-Key` is required on endpoints that create transactions: a UUID, valid 24 hours, scoped per user |
 | BR-11 | Transfer note: at most 100 characters |
-| BR-12 | Password: at least 8 characters with at least one letter and one digit |
+| BR-12 | Password: at least 8 characters with at least one letter and one digit; at most 72 bytes in UTF-8 (BCrypt) |
 | BR-13 | Access token 15 minutes, refresh token 7 days, refresh tokens are single use |
 | BR-14 | Rate limits: login 5 per minute per IP; transfers 10 per minute per user |
 
