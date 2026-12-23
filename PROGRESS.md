@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, during week 10. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, after week 10. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–9 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 10 (events and reconciliation) is in progress.
+**Status:** weeks 1–10 of the 12-week plan are done. The MVP is release `v0.1.0`; weeks 9 and 10 are not released yet. Next is week 11 (deployment and monitoring).
 
 ## Milestones
 
@@ -49,15 +49,12 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#48] Cross-access tests for every endpoint (NFR-6) (PR #53)
   - [x] [#49] OWASP Top 10 review and dependency scanning (PR #56)
   - [x] [#54] Hash the password outside the registration transaction (PR #64)
-
-### In progress
-
-- [ ] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
+- [x] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
   - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09) (PR #65)
   - [x] [#60] Nightly balance reconciliation (US-12) (PR #66)
   - [x] [#61] Outbox: save events with the money (PR #67)
   - [x] [#62] Outbox relay: publish events to RabbitMQ (PR #68)
-  - [x] [#63] Email when money is received
+  - [x] [#63] Email when money is received (PR #69)
 
 ### Not started
 
