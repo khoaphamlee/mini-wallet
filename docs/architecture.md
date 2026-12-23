@@ -272,7 +272,7 @@ Trên VPS, `docker-compose.yml` gồm: `caddy`, `backend`, `frontend` (Nginx ph�
 
 | NFR | Thiết kế đáp ứng |
 | --- | --- |
-| NFR-1 Số dư đúng khi đồng thời | Pessimistic lock theo thứ tự, `CHECK (balance >= 0)` |
+| NFR-1 Số dư đúng khi đồng thời | Pessimistic lock theo thứ tự, `CHECK (balance >= 0)`. Kiểm chứng bằng `ParallelTransfersTests` |
 | NFR-2 Không trừ hai lần | Idempotency trên Redis, `UNIQUE (created_by, idempotency_key)` |
 | NFR-3, NFR-4 Hiệu năng | Transaction ngắn, kiểm tra rẻ trước khi khóa, index theo ví và thời gian |
 | NFR-5, NFR-6 Bảo mật | BCrypt, JWT, lọc dữ liệu theo `userId` từ token |

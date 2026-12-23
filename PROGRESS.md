@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #15. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #16. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is in progress: #15 is done, #16 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is in progress: #15 and #16 are done, #17 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -36,8 +36,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 ### In progress
 
 - [ ] Week 7 — Idempotency and frontend
-  - [x] [#15] Idempotency-Key with Redis (US-09), ADR 0007
-  - [ ] [#16] Concurrency test: 100 parallel transfers (NFR-1)
+  - [x] [#15] Idempotency-Key with Redis (US-09), ADR 0007 (PR #37)
+  - [x] [#16] Concurrency test: 100 parallel transfers (NFR-1)
   - [ ] [#17] Frontend: project setup and login page
   - [ ] [#18] Frontend: home and transfer screens
 
@@ -163,6 +163,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
 - Tests share one database per Spring context, so test data must be unique: use `AuthTestData.randomEmail()` / `randomPhone()`.
+- `ParallelTransfersTests` (NFR-1) sends 100 transfers at once through the whole API. It takes about 10 s, because the PIN check locks the user row while BCrypt runs, so one user's transfers pass that step one at a time. `TransferConcurrencyTests` covers single rules with 3 to 8 threads and calls `WalletService` directly where the PIN check would hide a missing wallet lock.
 - `IdempotencyServiceTests` pauses Redis with `CLIENT PAUSE` to test timeouts. `TransferWithoutRedisTests` has a context without a Redis container and covers the database layer through HTTP.
 - `ErrorCodeDocumentationTests` reads the error tables in `docs/architecture.md` and `SPEC.md` and compares codes and HTTP statuses with `ErrorCode`. Keep the table format `| codes | status |`.
 - Concurrency tests start threads together with a `CountDownLatch` and assert exactly one winner.
@@ -174,7 +175,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 225 tests passed locally with #15.
+- **Failing tests:** none known. All 227 tests passed locally with #16.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -191,8 +192,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #15 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b test/parallel-transfers`.
-2. Implement **#16**: concurrency test with 100 parallel transfers (NFR-1).
-3. Then the frontend: #17 and #18.
+1. After the #16 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/frontend-setup`.
+2. Implement **#17**: frontend project setup and login page.
+3. Then #18: home and transfer screens.
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
