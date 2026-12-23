@@ -34,7 +34,14 @@ spring:
     scheduling:
       pool:
         # One thread per job. With the default of one, a long reconciliation would stop the others.
-        size: 2
+        size: 3
+  rabbitmq:
+    connection-timeout: 2s
+    # The outbox relay waits for RabbitMQ to confirm each message, and to return one that no queue wants.
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
 
 server:
   shutdown: graceful
@@ -51,6 +58,10 @@ app:
     allowed-origins: http://localhost:5173
 
 management:
+  health:
+    rabbit:
+      # Without RabbitMQ only the emails wait. The API works, so it must not look broken.
+      enabled: false
   endpoints:
     web:
       exposure:

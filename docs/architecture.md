@@ -55,7 +55,7 @@ flowchart TB
 | `admin` | Admin xem, khóa, mở ví: ghép `wallet`, `auth` (chủ ví) và `audit`. Tách riêng vì `wallet` không được phụ thuộc `auth` | Controller |
 | `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch | `transfer`, `payment`, `history` |
 | `reconciliation` | Đối soát hằng đêm: so số dư, giao dịch và sổ cái bằng SQL | Job |
-| `outbox` | Lưu sự kiện chung transaction với giao dịch (ADR 0004) | `transfer`, `payment` |
+| `outbox` | Lưu sự kiện chung transaction với giao dịch, gửi sang RabbitMQ (ADR 0004) | `transfer`, `payment`, job |
 | `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
 
@@ -253,9 +253,11 @@ Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bản
 
 | Job | Lịch | Việc làm |
 | --- | --- | --- |
-| Outbox relay | Mỗi 2 giây | Lấy tối đa 100 sự kiện `NEW` bằng `FOR UPDATE SKIP LOCKED`, gửi RabbitMQ, đánh dấu `SENT` |
+| Outbox relay | Mỗi 2 giây | Lấy tối đa 100 sự kiện `NEW` bằng `FOR UPDATE SKIP LOCKED`, gửi RabbitMQ, đánh dấu `SENT` khi RabbitMQ xác nhận **và** có queue nhận. RabbitMQ sập thì sự kiện chờ, không bị tính là lỗi |
 | Hết hạn lệnh nạp | Mỗi phút | `payment_orders` quá `expires_at` thành `EXPIRED`, giao dịch thành `FAILED` |
 | Đối soát | 02:00 hằng ngày (giờ Việt Nam) | So `balance` với tổng ledger mỗi ví, kiểm tra tổng từng giao dịch và tổng toàn hệ thống bằng 0, tính lại số dư ví hệ thống. Sai lệch ghi log `ERROR` kèm id (tối đa 100 dòng mỗi loại), không tự sửa số dư khách hàng |
+
+**RabbitMQ.** Mọi sự kiện gửi vào topic exchange `wallet.events`, routing key là loại sự kiện. Mỗi bên nhận tự tạo queue và bind vào loại nó cần, nên bên gửi không cần biết ai nhận. Queue `notification.money-received` nhận `TransferSucceeded` và `TopupSucceeded`; message không xử lý được chuyển sang `notification.money-received.dead`. RabbitMQ sập không ảnh hưởng API, nên `/actuator/health` không xét RabbitMQ.
 
 Tắt mọi job bằng `app.jobs.enabled=false` (test dùng cách này và tự gọi job).
 

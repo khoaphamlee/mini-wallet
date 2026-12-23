@@ -16,7 +16,7 @@ Run from `backend/`. Docker must be running (tests use Testcontainers).
 | --- | --- | --- |
 | Format code (required before verify) | `./mvnw spotless:apply` | `mvnw spotless:apply` |
 | Build, format check, all tests | `./mvnw verify` | `mvnw verify` |
-| Start local PostgreSQL (port 5433) and Redis | `docker compose up -d` (repo root) | same |
+| Start local PostgreSQL (port 5433), Redis and RabbitMQ | `docker compose up -d` (repo root) | same |
 | Run the app (profile `local`) | `./mvnw spring-boot:run` | `mvnw spring-boot:run` |
 
 In Windows PowerShell use `.\mvnw`.

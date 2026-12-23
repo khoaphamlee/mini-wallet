@@ -30,5 +30,25 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # RabbitMQ stores its data under the host name, which would otherwise change with every container.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-wallet}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-wallet}
+    ports:
+      - "127.0.0.1:5672:5672"
+      # Management page: http://localhost:15672
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
 volumes:
   postgres-data:
+  rabbitmq-data:

@@ -34,11 +34,11 @@ It is a portfolio project built the way a production team would build it: requir
 | A client retries a request after a timeout | `Idempotency-Key` header tracked in Redis, backed by a unique constraint in PostgreSQL |
 | Proving where every balance change came from | Double-entry ledger: each successful transaction writes entries that sum to zero |
 | Rounding errors in money | Amounts stored as `BIGINT` in VND, never floating point |
-| Losing events between the database commit and the message broker | Transactional outbox (planned) |
+| Losing events between the database commit and the message broker | Transactional outbox: events are saved with the money, then published with confirms ([ADR 0004](docs/adr/0004-outbox-pattern.md)) |
 
 ## Tech stack
 
-Java 21 · Spring Boot 4.1 · Spring Security · Spring Data JPA · PostgreSQL 17 · Flyway · Redis 7 · JUnit 5 · Testcontainers · Docker Compose · GitHub Actions
+Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · PostgreSQL 17 · Flyway · Redis 7 · RabbitMQ 4 · JUnit 5 · Testcontainers · Docker Compose · GitHub Actions
 
 Frontend: React 19 · TypeScript · Vite · React Router · Vitest
 
@@ -47,7 +47,7 @@ Frontend: React 19 · TypeScript · Vite · React Router · Vitest
 Prerequisites: JDK 21, Docker and Node.js 26.
 
 ```bash
-# 1. Start PostgreSQL and Redis
+# 1. Start PostgreSQL, Redis and RabbitMQ
 docker compose up -d
 
 # 2. Run the backend with the default `local` profile
@@ -105,7 +105,7 @@ npm test
 npm run build
 ```
 
-Integration tests start their own PostgreSQL and Redis containers through Testcontainers, so Docker must be running. `verify` also checks code formatting; run `./mvnw spotless:apply` to fix it.
+Integration tests start their own PostgreSQL, Redis and RabbitMQ containers through Testcontainers, so Docker must be running. `verify` also checks code formatting; run `./mvnw spotless:apply` to fix it.
 
 ## Project structure
 
@@ -115,7 +115,7 @@ mini-wallet/
 ├── frontend/             React application
 ├── docs/                 Requirements, design documents and ADRs
 ├── CHANGELOG.md          What changed in each release
-├── docker-compose.yml    PostgreSQL and Redis for local development
+├── docker-compose.yml    PostgreSQL, Redis and RabbitMQ for local development
 └── .github/              CI workflow and pull request template
 ```
 
