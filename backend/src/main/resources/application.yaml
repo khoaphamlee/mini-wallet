@@ -34,7 +34,7 @@ spring:
     scheduling:
       pool:
         # One thread per job. With the default of one, a long reconciliation would stop the others.
-        size: 3
+        size: 4
   rabbitmq:
     connection-timeout: 2s
     # The outbox relay waits for RabbitMQ to confirm each message, and to return one that no queue wants.

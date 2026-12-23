@@ -174,7 +174,8 @@ Sự kiện mà mỗi bên nhận đã xử lý. RabbitMQ có thể giao một s
 
 Ràng buộc bảng:
 
-- Bảng chỉ INSERT. Trigger `audit_logs_insert_only` từ chối `UPDATE`, `DELETE` và `TRUNCATE`. Dùng trigger thay cho `REVOKE`, vì ứng dụng là chủ của bảng nên tự cấp lại quyền được. Muốn xóa log cũ thì phải tắt trigger bằng một migration.
+- Bảng chỉ INSERT. Trigger `audit_logs_insert_only` từ chối `UPDATE`, `DELETE` và `TRUNCATE`. Trên `prod`, ứng dụng cũng không có quyền làm các việc này và không tắt được trigger, vì không phải chủ của bảng ([ADR 0009](adr/0009-restricted-database-user.md)).
+- Chỉ dòng cũ hơn 12 tháng mới xóa được, vì log có địa chỉ IP. Mỗi đêm ứng dụng gọi hàm `delete_expired_audit_logs()`; hàm này chạy bằng quyền của chủ bảng.
 - Dòng log nằm chung transaction với hành động: lưu cả hai hoặc không lưu gì. Đăng nhập sai và PIN sai vẫn commit dù API trả lỗi (`noRollbackFor`).
 
 ## Index
@@ -190,6 +191,7 @@ Ràng buộc bảng:
 | `outbox_events (created_at) WHERE status = 'FAILED'` | Đếm sự kiện đã bỏ cuộc cho metrics, không phải đọc cả bảng |
 | `refresh_tokens (user_id)` | Thu hồi toàn bộ token của một người |
 | `audit_logs (actor_id, created_at DESC)` | Tra lịch sử thao tác của một người |
+| `audit_logs USING brin (created_at)` | Tìm dòng hết hạn. BRIN rất nhỏ, hợp với dữ liệu luôn thêm theo thứ tự thời gian |
 
 Các cột `UNIQUE` đã tự có index. Lịch sử giao dịch của một ví = hai truy vấn theo hai index đầu, gộp bằng `UNION ALL` rồi sắp xếp. Cách này nhanh hơn nhiều so với một truy vấn `WHERE from_wallet_id = :id OR to_wallet_id = :id`: kết quả `EXPLAIN ANALYZE` ở [performance.md](performance.md).
 

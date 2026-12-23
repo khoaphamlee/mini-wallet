@@ -11,7 +11,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.khoaphamlee.wallet.PostgresConfiguration.DatabaseOwner;
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
+import com.khoaphamlee.wallet.audit.application.AuditLogCleanupJob;
 import com.khoaphamlee.wallet.audit.application.AuditService;
 import com.khoaphamlee.wallet.audit.domain.AuditAction;
 import com.khoaphamlee.wallet.audit.infra.AuditLogRepository;
@@ -51,6 +53,9 @@ class AuditLogTests {
     private static final String IP = "203.0.113.7";
 
     @Autowired
+    private DatabaseOwner databaseOwner;
+
+    @Autowired
     private WebApplicationContext context;
 
     @Autowired
@@ -67,6 +72,9 @@ class AuditLogTests {
 
     @Autowired
     private AuditService auditService;
+
+    @Autowired
+    private AuditLogCleanupJob cleanupJob;
 
     @MockitoSpyBean
     private AuditLogRepository auditLogs;
@@ -227,8 +235,33 @@ class AuditLogTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"UPDATE audit_logs SET ip = NULL", "DELETE FROM audit_logs", "TRUNCATE audit_logs"})
-    void databaseRefusesToChangeEntries(String sql) {
-        assertThatThrownBy(() -> jdbcTemplate.execute(sql)).hasMessageContaining("audit_logs is insert-only");
+    void databaseRefusesToChangeEntries(String sql) throws Exception {
+        login(user.getEmail(), PASSWORD).andExpect(status().isOk());
+
+        assertThatThrownBy(() -> databaseOwner.jdbc().execute(sql)).hasMessageContaining("audit_logs is insert-only");
+    }
+
+    /** Only the age decides. The application may not delete entries, but it may ask the database to do this. */
+    @Test
+    void entriesAreDeletedAfterTwelveMonths() {
+        insertEntry("12 months 1 hour");
+        insertEntry("11 months 28 days");
+
+        cleanupJob.deleteExpiredEntries();
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM audit_logs WHERE user_agent = ? AND created_at > now() - interval '12 months'",
+                        Long.class,
+                        userAgent))
+                .isEqualTo(1);
+        assertThat(entries()).hasSize(1);
+    }
+
+    private void insertEntry(String age) {
+        jdbcTemplate.update(
+                "INSERT INTO audit_logs (action, user_agent, created_at) VALUES ('LOGIN_FAILED', ?, now() - ?::interval)",
+                userAgent,
+                age);
     }
 
     private ResultActions login(String email, String password) throws Exception {
