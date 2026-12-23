@@ -175,7 +175,7 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | `refresh_tokens (user_id)` | Thu hồi toàn bộ token của một người |
 | `audit_logs (actor_id, created_at DESC)` | Tra lịch sử thao tác của một người |
 
-Các cột `UNIQUE` đã tự có index. Lịch sử giao dịch của một ví = hai truy vấn theo hai index đầu, gộp bằng `UNION ALL` rồi sắp xếp, hoặc một truy vấn `WHERE from_wallet_id = :id OR to_wallet_id = :id`. Đo bằng `EXPLAIN ANALYZE` ở tuần 8 để chọn cách nhanh hơn, ghi kết quả vào `docs/performance.md`.
+Các cột `UNIQUE` đã tự có index. Lịch sử giao dịch của một ví = hai truy vấn theo hai index đầu, gộp bằng `UNION ALL` rồi sắp xếp. Cách này nhanh hơn nhiều so với một truy vấn `WHERE from_wallet_id = :id OR to_wallet_id = :id`: kết quả `EXPLAIN ANALYZE` ở [performance.md](performance.md).
 
 ## Ghi chú thiết kế
 

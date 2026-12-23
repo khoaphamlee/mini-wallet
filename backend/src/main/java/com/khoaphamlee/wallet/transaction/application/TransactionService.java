@@ -6,12 +6,19 @@ import com.khoaphamlee.wallet.common.time.VietnamTime;
 import com.khoaphamlee.wallet.transaction.domain.FailureReason;
 import com.khoaphamlee.wallet.transaction.domain.ReferenceCode;
 import com.khoaphamlee.wallet.transaction.domain.Transaction;
+import com.khoaphamlee.wallet.transaction.domain.TransactionStatus;
+import com.khoaphamlee.wallet.transaction.domain.TransactionType;
 import com.khoaphamlee.wallet.transaction.infra.TransactionRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,5 +140,46 @@ public class TransactionService {
         return transactions
                 .findById(transactionId)
                 .orElseThrow(() -> new IllegalStateException("Transaction " + transactionId + " does not exist"));
+    }
+
+    /** One page of the transactions that this wallet sent or received, newest first (US-10). */
+    @Transactional(readOnly = true)
+    public Page<TransactionSummary> findHistory(UUID walletId, HistoryFilter filter, Pageable page) {
+        List<String> types = names(filter.type(), TransactionType.values());
+        List<String> statuses = names(filter.status(), TransactionStatus.values());
+        long offset = page.getOffset();
+
+        List<TransactionSummary> content = transactions
+                .findHistory(
+                        walletId,
+                        types,
+                        statuses,
+                        filter.from(),
+                        filter.until(),
+                        page.getPageSize(),
+                        offset,
+                        offset + page.getPageSize())
+                .stream()
+                .map(TransactionSummary::from)
+                .toList();
+        long total = transactions.countHistory(walletId, types, statuses, filter.from(), filter.until());
+        return new PageImpl<>(content, page, total);
+    }
+
+    /** Empty if the transaction does not exist, or if this wallet took no part in it. */
+    @Transactional(readOnly = true)
+    public Optional<TransactionSummary> findForWallet(UUID transactionId, UUID walletId) {
+        return transactions
+                .findById(transactionId)
+                .filter(transaction -> transaction.getFromWalletId().equals(walletId)
+                        || transaction.getToWalletId().equals(walletId))
+                .map(TransactionSummary::from);
+    }
+
+    /** Without a filter, the query gets every value. */
+    private static List<String> names(Enum<?> wanted, Enum<?>[] all) {
+        return wanted != null
+                ? List.of(wanted.name())
+                : Arrays.stream(all).map(Enum::name).toList();
     }
 }

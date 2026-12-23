@@ -5,9 +5,12 @@ import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
 import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
 import com.khoaphamlee.wallet.wallet.infra.WalletRepository;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +88,14 @@ public class WalletService {
         return wallets.findById(walletId)
                 .map(Wallet::getUserId)
                 .orElseThrow(() -> new IllegalStateException("Wallet " + walletId + " has no owner"));
+    }
+
+    /** The owners of these wallets, by wallet id. System wallets have no owner and are left out. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UUID> getOwnerIds(Collection<UUID> walletIds) {
+        return wallets.findAllById(walletIds).stream()
+                .filter(wallet -> wallet.getUserId() != null)
+                .collect(Collectors.toMap(Wallet::getId, Wallet::getUserId));
     }
 
     /** The system wallet that funds top-ups. Only its id is needed: its row is never locked (ADR 0005). */

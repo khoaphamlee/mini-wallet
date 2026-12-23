@@ -2,8 +2,11 @@ package com.khoaphamlee.wallet.ledger.application;
 
 import com.khoaphamlee.wallet.ledger.domain.LedgerEntry;
 import com.khoaphamlee.wallet.ledger.infra.LedgerEntryRepository;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +57,16 @@ public class LedgerService {
                 .map(LedgerEntry::getBalanceAfter)
                 .orElseThrow(() -> new IllegalStateException(
                         "No balance for wallet " + walletId + " in transaction " + transactionId));
+    }
+
+    /**
+     * The balance of a customer wallet right after each of these transactions, by transaction id.
+     * Transactions without an entry for this wallet are missing from the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> getBalancesAfter(UUID walletId, Collection<UUID> transactionIds) {
+        return entries.findByWalletIdAndTransactionIdIn(walletId, transactionIds).stream()
+                .collect(Collectors.toMap(LedgerEntry::getTransactionId, LedgerEntry::getBalanceAfter));
     }
 
     private static void requireBalanced(List<LedgerLine> lines) {

@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #18. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #19. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–7 of the 12-week plan are done. Week 8 (history and MVP release) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–7 of the 12-week plan are done. Week 8 (history and MVP release) is in progress: #19 is done, #20 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -36,18 +36,21 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#15] Idempotency-Key with Redis (US-09), ADR 0007 (PR #37)
   - [x] [#16] Concurrency test: 100 parallel transfers (NFR-1) (PR #38)
   - [x] [#17] Frontend: project setup and login page (PR #39)
-  - [x] [#18] Frontend: home and transfer screens
+  - [x] [#18] Frontend: home and transfer screens (PR #40)
+
+### In progress
+
+- [ ] Week 8 — History and MVP release
+  - [x] [#19] Transaction history API with filters and pagination (US-10)
+  - [ ] [#20] Frontend: transaction history screen
+  - [ ] [#21] Release `v0.1.0`
 
 ### Not started
 
-- [ ] Week 8 — History and MVP release
-  - [ ] [#19] Transaction history API with filters and pagination (US-10)
-  - [ ] [#20] Frontend: transaction history screen
-  - [ ] [#21] Release `v0.1.0`
 - [ ] Week 9 — Security: rate limiting, audit log; cross-access tests, OWASP Top 10 review
 - [ ] Week 10 — Events and reconciliation: outbox, RabbitMQ, email on money received; nightly reconciliation; expire pending top-ups
 - [ ] Week 11 — Deployment and monitoring: Dockerfile, CD pipeline, VPS, HTTPS, domain; Prometheus, Grafana, alerts, backup
-- [ ] Week 12 — Measure and polish: k6 load test, `docs/performance.md`, README, demo GIF, runbook, tag `v1.0.0`
+- [ ] Week 12 — Measure and polish: k6 load test (add the results to `docs/performance.md`), README, demo GIF, runbook, tag `v1.0.0`
 
 ## Decisions made during implementation
 
@@ -156,6 +159,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - The 3-second lock timeout (see "Transfer behaviour") also applies here: a callback that cannot get a lock returns 503, and the gateway can send it again.
 - `raw_callback` keeps the callback that decided the result, including its signature. Ignored callbacks do not overwrite it. `UNIQUE (provider_ref)` stops one payment from paying two orders; that returns 500 and rolls everything back.
 
+**Transaction history behaviour**
+
+- Module `history` only reads. It combines `transaction`, `ledger`, `wallet` and `auth`, and reuses `Recipient` and `TransactionResponse` from `transfer`, so the masked name and the JSON are the same as after a transfer.
+- One page is two queries joined with `UNION ALL`, one per index, and not `OR`. Measurements and known costs (counting, late pages) are in `docs/performance.md`.
+- Order: `created_at DESC, id DESC`. The id only decides between rows with the same time, so no row is repeated or skipped between pages.
+- `from` and `to` are whole days in Vietnam, both included. `from` after `to` is `VALIDATION_ERROR`. Dates before 2000 or after 9999-01-01 are moved to these limits, because PostgreSQL cannot store every date that Java can parse.
+- Balances, wallets and users of a page are loaded with one query each, never one per row. A test compares the number of queries for 2 and 10 rows.
+- A transaction between other users gives the same 404 as one that does not exist (NFR-6). A locked wallet keeps its history (BR-08).
+
 **Frontend**
 
 - `frontend/`: React 19, TypeScript, Vite, React Router, plain CSS, no state or UI library. Lint with oxlint (from the Vite template), tests with Vitest and Testing Library. Texts on the page are in Vietnamese; code and comments are in English.
@@ -187,7 +199,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 227 backend tests passed with #16, and all 43 frontend tests with #18.
+- **Failing tests:** none known. All 249 backend tests passed with #19, and all 43 frontend tests with #18.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -203,8 +215,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #18 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transaction-history`.
-2. Implement **#19**: transaction history API with filters and pagination (US-10).
-3. Then #20 (history screen, and the top-up flow from the home page) and the `v0.1.0` release (#21).
+1. After the #19 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/history-screen`.
+2. Implement **#20**: transaction history screen, and the top-up flow from the home page.
+3. Then the `v0.1.0` release (#21).
 4. Housekeeping when convenient: add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

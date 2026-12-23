@@ -1,6 +1,7 @@
 package com.khoaphamlee.wallet.common.time;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 
 /** Times are stored in UTC, but business days follow the calendar in Vietnam (BR-05). */
@@ -9,6 +10,11 @@ public final class VietnamTime {
     public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private VietnamTime() {}
+
+    /** Midnight in Vietnam at the start of this day. */
+    public static Instant startOfDay(LocalDate day) {
+        return day.atStartOfDay(ZONE).toInstant();
+    }
 
     /** Midnight in Vietnam at the start of the day that contains this moment. */
     public static Instant startOfDay(Instant moment) {

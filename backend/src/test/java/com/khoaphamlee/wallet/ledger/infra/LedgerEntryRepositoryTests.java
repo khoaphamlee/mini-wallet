@@ -15,7 +15,8 @@ class LedgerEntryRepositoryTests {
     void repositoryOnlyInsertsAndReads() {
         assertThat(LedgerEntryRepository.class.getMethods())
                 .extracting(Method::getName)
-                .containsExactlyInAnyOrder("saveAll", "findByTransactionIdAndWalletId");
+                .containsExactlyInAnyOrder(
+                        "saveAll", "findByTransactionIdAndWalletId", "findByWalletIdAndTransactionIdIn");
     }
 
     @Test
