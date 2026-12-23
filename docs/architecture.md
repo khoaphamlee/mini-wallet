@@ -280,6 +280,6 @@ Trên VPS, `docker-compose.yml` gồm: `caddy`, `backend`, `frontend` (Nginx ph�
 | NFR-1 Số dư đúng khi đồng thời | Pessimistic lock theo thứ tự, `CHECK (balance >= 0)`. Kiểm chứng bằng `ParallelTransfersTests` |
 | NFR-2 Không trừ hai lần | Idempotency trên Redis, `UNIQUE (created_by, idempotency_key)` |
 | NFR-3, NFR-4 Hiệu năng | Transaction ngắn, kiểm tra rẻ trước khi khóa, index theo ví và thời gian |
-| NFR-5, NFR-6 Bảo mật | BCrypt, JWT, lọc dữ liệu theo `userId` từ token |
+| NFR-5, NFR-6 Bảo mật | BCrypt, JWT, lọc dữ liệu theo `userId` từ token. Kiểm chứng bằng `CrossAccessTests` trên mọi endpoint |
 | NFR-7 Truy vết | Sổ cái ghi sổ kép chỉ INSERT, job đối soát |
 | NFR-8 Vận hành | Actuator, Prometheus, log JSON có `traceId` |

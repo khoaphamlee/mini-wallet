@@ -47,8 +47,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 - [ ] Week 9 — Security (GitHub milestone "Week 9 – Security")
   - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008 (PR #50)
   - [x] [#46] Audit log for logins and PIN changes (PR #51)
-  - [x] [#47] Admin: view, lock and unlock wallets (US-11)
-  - [ ] [#48] Cross-access tests for every endpoint (NFR-6)
+  - [x] [#47] Admin: view, lock and unlock wallets (US-11) (PR #52)
+  - [x] [#48] Cross-access tests for every endpoint (NFR-6)
   - [ ] [#49] OWASP Top 10 review and dependency scanning, last
 
 ### Not started
@@ -79,6 +79,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Cross-access tests (#48)**
+
+- `CrossAccessTests` compares its own list of endpoints with the ones Spring knows. A new endpoint fails the build until it is added there as open, admin only, or for users with an attack: a request that uses the ids, the phone number and the idempotency keys of another user.
+- An attack passes only if it gets the expected status, no row of the victim changes, and the answer has none of the victim's data. The lookup of a recipient may repeat the phone number, because the sender typed it.
 
 **Admin wallets (#47)**
 
@@ -231,7 +236,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 308 backend tests passed with #47, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 345 backend tests passed with #48, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token. This also applies to the role: an admin who loses it keeps admin access until the token expires.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
@@ -248,6 +253,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Implement the week 9 issues in this order: #48, #49, each on its own branch from up-to-date `main`.
+1. Implement the last week 9 issue, #49, on its own branch from up-to-date `main`.
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

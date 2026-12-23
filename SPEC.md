@@ -72,7 +72,7 @@ Roles: `CUSTOMER` (end user), `ADMIN` (operations: lock and unlock wallets), and
 | NFR-3 | Transfer API p95 under 300 ms at 200 requests/s | k6 load test |
 | NFR-4 | History API p95 under 200 ms for a wallet with 100,000 transactions | k6 load test |
 | NFR-5 | Passwords and PINs hashed with BCrypt; passwords, PINs and tokens never logged | Code review, log tests |
-| NFR-6 | Users only see and act on their own wallet and transactions | Cross-access tests |
+| NFR-6 | Users only see and act on their own wallet and transactions | Cross-access tests (`CrossAccessTests`) |
 | NFR-7 | Every balance change traces back to a transaction and its ledger entries | Schema, reconciliation job |
 | NFR-8 | Health check, metrics, JSON logs with `traceId` | Production check |
 | NFR-9 | At least 70% test coverage on service and domain code | JaCoCo in CI |
