@@ -2,6 +2,12 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Registration returned 500 for a password longer than 72 bytes in UTF-8 and for a name with a NUL character. Both now return 400 `VALIDATION_ERROR` with the wrong field. Names with other control characters, such as line breaks, are refused too
+
 ## [0.1.0] - 2026-12-23
 
 First release (MVP): a user can register, top up through a mock payment gateway, send money by phone number and review the history, in the browser or through the REST API. It runs locally only; there is no public deployment yet.
@@ -38,4 +44,5 @@ First release (MVP): a user can register, top up through a mock payment gateway,
 - There is no rate limiting yet, so registration and recipient lookup can be used to find out which phone numbers have an account
 - Reloading the web app logs the user out, because tokens are kept in memory only
 
+[Unreleased]: https://github.com/khoaphamlee/mini-wallet/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/khoaphamlee/mini-wallet/releases/tag/v0.1.0

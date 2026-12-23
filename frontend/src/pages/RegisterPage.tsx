@@ -12,7 +12,8 @@ const FIELD_MESSAGES: Record<string, string> = {
   email: 'Email không hợp lệ.',
   phone: 'Nhập số di động Việt Nam, ví dụ 0901234567.',
   fullName: 'Họ tên có từ 1 đến 100 ký tự.',
-  password: PASSWORD_RULE,
+  // The limit is 72 bytes in UTF-8, so the counter of the input does not notice every long password.
+  password: `${PASSWORD_RULE} Chữ có dấu tính là 2 đến 3 ký tự.`,
 }
 
 export function RegisterPage() {

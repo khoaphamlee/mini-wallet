@@ -585,13 +585,16 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          description: Without control characters
           example: Pham Khoa
         password:
           type: string
           format: password
           minLength: 8
           maxLength: 72
-          description: At least one letter and one digit
+          description: |
+            At least one letter and one digit, and at most 72 bytes in UTF-8 (the limit of BCrypt). A
+            letter with an accent has 2 or 3 bytes.
 
     LoginRequest:
       type: object

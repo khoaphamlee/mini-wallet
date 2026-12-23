@@ -141,6 +141,24 @@ class LoginApiTests {
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
     }
 
+    @Test
+    void passwordOver72BytesIsJustWrong() throws Exception {
+        String email = randomEmail();
+        registrationService.register(email, randomPhone(), "Pham Khoa", PASSWORD);
+
+        login(email, PASSWORD + "ậ".repeat(30))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+    }
+
+    /** PostgreSQL cannot even search for it, so it must not get that far. */
+    @Test
+    void emailWithNulCharacterIsRejected() throws Exception {
+        login("a\\u0000" + randomEmail(), PASSWORD)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
     private ResultActions login(String email, String password) throws Exception {
         String body = """
                 {"email": "%s", "password": "%s"}
