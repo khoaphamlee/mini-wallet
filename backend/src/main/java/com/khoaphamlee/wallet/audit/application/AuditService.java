@@ -3,6 +3,9 @@ package com.khoaphamlee.wallet.audit.application;
 import com.khoaphamlee.wallet.audit.domain.AuditAction;
 import com.khoaphamlee.wallet.audit.domain.AuditLog;
 import com.khoaphamlee.wallet.audit.infra.AuditLogRepository;
+import com.khoaphamlee.wallet.common.transaction.AfterCommit;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Clock;
 import java.util.Map;
@@ -31,12 +34,19 @@ public class AuditService {
 
     private final AuditLogRepository auditLogs;
     private final JsonMapper jsonMapper;
+    private final MeterRegistry meterRegistry;
     private final Clock clock;
 
-    public AuditService(AuditLogRepository auditLogs, JsonMapper jsonMapper, Clock clock) {
+    public AuditService(AuditLogRepository auditLogs, JsonMapper jsonMapper, MeterRegistry meterRegistry, Clock clock) {
         this.auditLogs = auditLogs;
         this.jsonMapper = jsonMapper;
+        this.meterRegistry = meterRegistry;
         this.clock = clock;
+        // Created now, so they start at 0. Prometheus does not see the first increase of a counter that
+        // did not exist before.
+        for (AuditAction action : AuditAction.values()) {
+            counter(action);
+        }
     }
 
     /** @param actorId may be null, see {@link AuditLog} */
@@ -75,6 +85,15 @@ public class AuditService {
                 userAgent,
                 metadata,
                 clock.instant()));
+        AfterCommit.run(() -> counter(action).increment());
+    }
+
+    /** {@code wallet_audit_events_total}, for alerts about failed logins, for example. Never tag it with a user. */
+    private Counter counter(AuditAction action) {
+        return Counter.builder("wallet.audit.events")
+                .description("Entries of the audit log by action")
+                .tag("action", action.name())
+                .register(meterRegistry);
     }
 
     /**

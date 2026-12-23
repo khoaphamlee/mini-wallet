@@ -24,6 +24,21 @@ spring:
       # Refuse to send the password and the emails without encryption.
       "[mail.smtp.starttls.required]": true
 
+management:
+  server:
+    # Metrics are not for the internet. The reverse proxy only knows port 8080, and this one is not published.
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
+logging:
+  structured:
+    format:
+      # One JSON object per line, with traceId and userId as fields.
+      console: ${LOG_FORMAT:logstash}
+
 server:
   # Take the client IP for the rate limits from X-Forwarded-For, but only if the request comes from a
   # private address, where the reverse proxy is. The proxy must be the only way to reach this port.

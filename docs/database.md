@@ -164,7 +164,7 @@ Sự kiện mà mỗi bên nhận đã xử lý. RabbitMQ có thể giao một s
 | --- | --- | --- | --- |
 | id | BIGINT | PK, identity | |
 | actor_id | UUID | NULL, FK → users.id | NULL khi là job hệ thống, hoặc đăng nhập sai với email không tồn tại. Với `LOGIN_FAILED`, đây là tài khoản bị thử đăng nhập, không chứng minh chính chủ đã làm |
-| action | VARCHAR(50) | NOT NULL | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `PIN_SET`, `PIN_CHANGED`, `PIN_LOCKED`, `WALLET_LOCKED`, `WALLET_UNLOCKED`. Không có `CHECK`, để thêm hành động mới không cần migration |
+| action | VARCHAR(50) | NOT NULL | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `REFRESH_TOKEN_REUSED`, `PIN_SET`, `PIN_CHANGED`, `PIN_LOCKED`, `WALLET_LOCKED`, `WALLET_UNLOCKED`. Không có `CHECK`, để thêm hành động mới không cần migration |
 | target_type | VARCHAR(30) | NULL | Đối tượng bị tác động nếu khác người làm, ví dụ `WALLET` |
 | target_id | VARCHAR(64) | NULL | Ví dụ id của ví bị khóa |
 | ip | VARCHAR(45) | NULL | Đủ cho IPv6 |
@@ -187,6 +187,7 @@ Ràng buộc bảng:
 | `ledger_entries (wallet_id, id)` | Sổ cái theo ví, job đối soát |
 | `payment_orders (status, expires_at) WHERE status = 'CREATED'` | Job hết hạn lệnh nạp |
 | `outbox_events (created_at) WHERE status = 'NEW'` | Job gửi sự kiện |
+| `outbox_events (created_at) WHERE status = 'FAILED'` | Đếm sự kiện đã bỏ cuộc cho metrics, không phải đọc cả bảng |
 | `refresh_tokens (user_id)` | Thu hồi toàn bộ token của một người |
 | `audit_logs (actor_id, created_at DESC)` | Tra lịch sử thao tác của một người |
 

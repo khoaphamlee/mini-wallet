@@ -22,16 +22,19 @@ public class TopupExpiryJob {
     private final PaymentOrderRepository orders;
     private final TransactionService transactionService;
     private final TransactionTemplate transactionTemplate;
+    private final TopupMetrics metrics;
     private final Clock clock;
 
     public TopupExpiryJob(
             PaymentOrderRepository orders,
             TransactionService transactionService,
             TransactionTemplate transactionTemplate,
+            TopupMetrics metrics,
             Clock clock) {
         this.orders = orders;
         this.transactionService = transactionService;
         this.transactionTemplate = transactionTemplate;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -64,6 +67,7 @@ public class TopupExpiryJob {
         }
         order.markExpired();
         transactionService.markFailed(order.getTransactionId(), FailureReason.PAYMENT_EXPIRED);
+        metrics.failed(FailureReason.PAYMENT_EXPIRED);
         return true;
     }
 }

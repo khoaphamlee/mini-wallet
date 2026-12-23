@@ -24,7 +24,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 ## A02 Security Misconfiguration
 
-- **Protection:** production secrets come from environment variables, and the application does not start without them. The mock gateway only exists in the profiles `local` and `demo`. Actuator shows only `health` and `info`. CORS allows only the frontend. Errors never contain a stack trace.
+- **Protection:** production secrets come from environment variables, and the application does not start without them. The mock gateway only exists in the profiles `local` and `demo`. Actuator shows only `health` and `info`; in production also metrics, and all of it on port 8081, which is not published. CORS allows only the frontend. Errors never contain a stack trace.
 - **Response headers:** `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` on HTTPS. These are for the API. The frontend is served by Caddy from week 11, which must add its own.
 - **Shown by:** `SecurityHeadersTests`, `MockGatewayProfileTests`, `GlobalExceptionHandlerTests`, `application-prod.yaml`.
 - **Open risks:** production is not set up yet: headers of the frontend, network access and passwords of Redis and PostgreSQL ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)).
@@ -67,9 +67,9 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 ## A09 Security Logging and Alerting Failures
 
-- **Protection:** logins, failed logins, PIN changes, locked PINs and locked wallets are in `audit_logs`, where a trigger refuses changes. Every log line has the trace id that the client gets. Passwords, PINs, tokens and hashes are not logged (NFR-5).
+- **Protection:** logins, failed logins, reused refresh tokens, PIN changes, locked PINs and locked wallets are in `audit_logs`, where a trigger refuses changes. Every log line has the trace id that the client gets. Passwords, PINs, tokens and hashes are not logged (NFR-5).
 - **Shown by:** `AuditLogTests`, `SecretsInLogsTests`.
-- **Open risks:** nobody is alerted yet, and it is not decided how long the audit log is kept ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)). Requests refused by a rate limit are not in the audit log.
+- **Open risks:** these events are counted for Prometheus, but nobody is alerted yet (#74), and it is not decided how long the audit log is kept ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)). Requests refused by a rate limit are not in the audit log.
 
 ## A10 Mishandling of Exceptional Conditions
 

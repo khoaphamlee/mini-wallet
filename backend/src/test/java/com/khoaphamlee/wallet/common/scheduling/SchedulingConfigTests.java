@@ -6,10 +6,13 @@ import static org.mockito.Mockito.mock;
 import com.khoaphamlee.wallet.outbox.application.OutboxRelay;
 import com.khoaphamlee.wallet.outbox.infra.OutboxEventRepository;
 import com.khoaphamlee.wallet.payment.application.TopupExpiryJob;
+import com.khoaphamlee.wallet.payment.application.TopupMetrics;
 import com.khoaphamlee.wallet.payment.infra.PaymentOrderRepository;
 import com.khoaphamlee.wallet.reconciliation.application.ReconciliationJob;
 import com.khoaphamlee.wallet.reconciliation.infra.ReconciliationRepository;
 import com.khoaphamlee.wallet.transaction.application.TransactionService;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,7 +33,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SchedulingConfigTests {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(SchedulingConfig.class)
+            .withUserConfiguration(SchedulingConfig.class, TopupMetrics.class)
+            .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
             .withBean(PaymentOrderRepository.class, () -> mock(PaymentOrderRepository.class))
             .withBean(TransactionService.class, () -> mock(TransactionService.class))
             .withBean(TransactionTemplate.class, () -> mock(TransactionTemplate.class))

@@ -33,6 +33,7 @@ public class TransferService {
     private final LedgerService ledgerService;
     private final OutboxService outboxService;
     private final TransactionTemplate transactionTemplate;
+    private final TransferMetrics metrics;
 
     public TransferService(
             PinService pinService,
@@ -41,7 +42,8 @@ public class TransferService {
             TransactionService transactionService,
             LedgerService ledgerService,
             OutboxService outboxService,
-            TransactionTemplate transactionTemplate) {
+            TransactionTemplate transactionTemplate,
+            TransferMetrics metrics) {
         this.pinService = pinService;
         this.userService = userService;
         this.walletService = walletService;
@@ -49,6 +51,7 @@ public class TransferService {
         this.ledgerService = ledgerService;
         this.outboxService = outboxService;
         this.transactionTemplate = transactionTemplate;
+        this.metrics = metrics;
     }
 
     /**
@@ -62,6 +65,15 @@ public class TransferService {
      * @throws BusinessException the reason why no money was moved
      */
     public TransferResult transfer(TransferCommand command) {
+        try {
+            return transferOrReturnExisting(command);
+        } catch (RuntimeException ex) {
+            metrics.failed(ex);
+            throw ex;
+        }
+    }
+
+    private TransferResult transferOrReturnExisting(TransferCommand command) {
         TransferPolicy.requireAmountInRange(command.amount());
         UUID senderId = command.senderId();
         String toPhone = userService.normalizePhone(command.toPhone());
@@ -84,7 +96,9 @@ public class TransferService {
                 fromWalletId, toWalletId, command.amount(), note, senderId, command.idempotencyKey(), requestHash);
 
         try {
-            return transactionTemplate.execute(status -> moveMoney(transfer, recipient));
+            TransferResult result = transactionTemplate.execute(status -> moveMoney(transfer, recipient));
+            metrics.succeeded(command.amount());
+            return result;
         } catch (BusinessException | DataIntegrityViolationException ex) {
             // The same request may have succeeded while this one waited for the wallet locks. It may even
             // have used up the balance, so INSUFFICIENT_BALANCE would be the wrong answer here. UNIQUE

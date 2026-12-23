@@ -1,5 +1,7 @@
 package com.khoaphamlee.wallet.auth.application;
 
+import com.khoaphamlee.wallet.audit.application.AuditService;
+import com.khoaphamlee.wallet.audit.domain.AuditAction;
 import com.khoaphamlee.wallet.auth.domain.RefreshToken;
 import com.khoaphamlee.wallet.auth.domain.User;
 import com.khoaphamlee.wallet.auth.domain.UserStatus;
@@ -26,6 +28,7 @@ public class TokenRefreshService {
     private final RefreshTokenService refreshTokenService;
     private final UserRepository users;
     private final JwtService jwtService;
+    private final AuditService auditService;
     private final Clock clock;
 
     public TokenRefreshService(
@@ -33,11 +36,13 @@ public class TokenRefreshService {
             RefreshTokenService refreshTokenService,
             UserRepository users,
             JwtService jwtService,
+            AuditService auditService,
             Clock clock) {
         this.refreshTokens = refreshTokens;
         this.refreshTokenService = refreshTokenService;
         this.users = users;
         this.jwtService = jwtService;
+        this.auditService = auditService;
         this.clock = clock;
     }
 
@@ -62,6 +67,7 @@ public class TokenRefreshService {
             // end every session of this user; the real user simply logs in again.
             int revoked = refreshTokens.revokeAllForUser(token.getUserId(), now);
             log.warn("Revoked refresh token reused for user {}; revoked {} active tokens", token.getUserId(), revoked);
+            auditService.record(AuditAction.REFRESH_TOKEN_REUSED, token.getUserId());
             throw invalidToken();
         }
         if (!token.getExpiresAt().isAfter(now)) {

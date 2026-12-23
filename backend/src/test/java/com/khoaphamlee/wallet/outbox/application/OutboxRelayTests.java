@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.khoaphamlee.wallet.RabbitMqConfiguration;
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
 import com.khoaphamlee.wallet.notification.infra.NotificationQueueConfig;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -61,6 +62,9 @@ class OutboxRelayTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM outbox_events");
@@ -107,6 +111,8 @@ class OutboxRelayTests {
         assertThat(output.getAll().lines())
                 .filteredOn(line -> line.contains("ERROR") && line.contains("Gave up NobodyListens event " + unknown))
                 .hasSize(1);
+        assertThat(gauge("wallet.outbox.events", "status", "FAILED")).isEqualTo(1);
+        assertThat(gauge("wallet.outbox.oldest.waiting")).isZero();
     }
 
     @Test
@@ -120,6 +126,8 @@ class OutboxRelayTests {
 
             assertThat(event(eventId)).containsEntry("status", "NEW").containsEntry("attempts", 0);
             assertThat(output.getAll()).containsOnlyOnce("RabbitMQ is not available");
+            assertThat(gauge("wallet.outbox.events", "status", "NEW")).isEqualTo(1);
+            assertThat(gauge("wallet.outbox.oldest.waiting")).isPositive();
         } finally {
             rabbitmqctl("start_app");
         }
@@ -191,5 +199,9 @@ class OutboxRelayTests {
     private void rabbitmqctl(String command) throws Exception {
         ExecResult result = rabbitMq.execInContainer("rabbitmqctl", command);
         assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+    }
+
+    private double gauge(String name, String... tags) {
+        return meterRegistry.get(name).tags(tags).gauge().value();
     }
 }

@@ -24,6 +24,7 @@ import com.khoaphamlee.wallet.payment.domain.PaymentResult;
 import com.khoaphamlee.wallet.transaction.application.TransactionSummary;
 import com.khoaphamlee.wallet.transfer.application.TransferCommand;
 import com.khoaphamlee.wallet.transfer.application.TransferService;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
@@ -114,6 +115,9 @@ class NotificationTests {
     @Autowired
     private GenericContainer<?> mailpitContainer;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     private RestClient mailpit;
     private User alice;
     private User bob;
@@ -171,6 +175,8 @@ class NotificationTests {
     @Test
     void failedDeliveryIsTriedAgain() {
         failToSend().doCallRealMethod().when(mailSender).send(any(SimpleMailMessage.class));
+        double sent = emails("SENT");
+        double failed = emails("FAILED");
         UUID eventId = eventAbout(transfer(null));
 
         relay.publishNewEvents();
@@ -179,6 +185,8 @@ class NotificationTests {
         assertThat(countEmails(bob)).isEqualTo(1);
         verify(mailSender, times(2)).send(any(SimpleMailMessage.class));
         await().atMost(TIMEOUT).until(() -> isProcessed(eventId));
+        assertThat(emails("FAILED") - failed).isEqualTo(1);
+        assertThat(emails("SENT") - sent).isEqualTo(1);
     }
 
     /** The first try and three more. The event is not saved as processed, so it can be sent again by hand. */
@@ -257,5 +265,13 @@ class NotificationTests {
                 .uri("/search?query={query}", "to:" + user.getEmail())
                 .retrieve()
                 .body(JsonNode.class);
+    }
+
+    private double emails(String result) {
+        return meterRegistry
+                .get("wallet.emails")
+                .tag("result", result)
+                .counter()
+                .count();
     }
 }
