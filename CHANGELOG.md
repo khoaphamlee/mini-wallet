@@ -20,6 +20,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Fixed
 
 - Registration returned 500 for a password longer than 72 bytes in UTF-8 and for a name with a NUL character. Both now return 400 `VALIDATION_ERROR` with the wrong field. Names with other control characters, such as line breaks, are refused too
+- Registration no longer keeps a database connection busy while the password is hashed, so many registrations at once do not slow down other requests
+- Two registrations at the same moment could report the wrong field as already in use, if the email contained the name of a database constraint
 - A header with characters that are not allowed, for example in `Idempotency-Key`, returned 500. It now returns 400 `VALIDATION_ERROR`
 
 ## [0.1.0] - 2026-12-23

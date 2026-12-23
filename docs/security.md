@@ -51,7 +51,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 - **Protection:** money moves only under row locks and in double entries. An idempotency key stops a second payment. Transfers have limits per transaction and per day. Login, registration, transfers and lookups have rate limits. Five wrong PINs lock the PIN for 15 minutes.
 - **Shown by:** `ParallelTransfersTests`, `TransferConcurrencyTests`, `IdempotencyServiceTests`, `RateLimitApiTests`, `UserPinTests`.
-- **Open risks:** the first PIN can be set with only an access token. Without Redis there are no rate limits (ADR 0008). Registration holds a database connection while BCrypt runs ([khoaphamlee/mini-wallet#54](https://github.com/khoaphamlee/mini-wallet/issues/54)).
+- **Open risks:** the first PIN can be set with only an access token. Without Redis there are no rate limits (ADR 0008).
 
 ## A07 Authentication Failures
 
@@ -74,5 +74,5 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 ## A10 Mishandling of Exceptional Conditions
 
 - **Protection:** unexpected errors return 500 without details, and the transaction is rolled back. A lock that is not free after 3 seconds gives 503. If Redis is down, the database still stops double payments. A change that must be audited fails if the audit entry cannot be written.
-- **Shown by:** `GlobalExceptionHandlerTests`, `TransferWithoutRedisTests`, `RegistrationRollbackTests`, `AdminWalletApiTests`.
-- **Open risks:** the handling of two registrations at the same moment looks for the constraint name in a message that also contains the email ([khoaphamlee/mini-wallet#54](https://github.com/khoaphamlee/mini-wallet/issues/54)).
+- **Shown by:** `GlobalExceptionHandlerTests`, `TransferWithoutRedisTests`, `RegistrationTransactionTests`, `AdminWalletApiTests`.
+- **Open risks:** none known.

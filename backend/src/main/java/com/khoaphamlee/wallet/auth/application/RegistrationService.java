@@ -7,10 +7,11 @@ import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
 import com.khoaphamlee.wallet.wallet.application.WalletService;
 import java.util.Locale;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Creates customer accounts, each with an empty wallet (US-01). */
 @Service
@@ -19,20 +20,28 @@ public class RegistrationService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final WalletService walletService;
+    private final TransactionTemplate transactionTemplate;
 
-    public RegistrationService(UserRepository users, PasswordEncoder passwordEncoder, WalletService walletService) {
+    public RegistrationService(
+            UserRepository users,
+            PasswordEncoder passwordEncoder,
+            WalletService walletService,
+            TransactionTemplate transactionTemplate) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.walletService = walletService;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
      * Registers a new customer and creates their wallet in the same transaction: if either fails,
      * neither is saved.
      *
+     * <p>Not {@code @Transactional}, because BCrypt is slow on purpose and a transaction would hold a
+     * database connection meanwhile. {@link TransactionTemplate} covers only the two INSERTs.
+     *
      * @throws BusinessException {@code EMAIL_ALREADY_EXISTS} or {@code PHONE_ALREADY_EXISTS}
      */
-    @Transactional
     public User register(String email, String phone, String fullName, String rawPassword) {
         String normalizedEmail = email.strip().toLowerCase(Locale.ROOT);
         String normalizedPhone = PhoneNumber.normalize(phone);
@@ -45,10 +54,13 @@ public class RegistrationService {
             throw new BusinessException(ErrorCode.PHONE_ALREADY_EXISTS);
         }
 
-        User user = saveUser(
-                User.register(normalizedEmail, normalizedPhone, fullName.strip(), passwordEncoder.encode(rawPassword)));
-        walletService.createFor(user.getId());
-        return user;
+        User user =
+                User.register(normalizedEmail, normalizedPhone, fullName.strip(), passwordEncoder.encode(rawPassword));
+        return transactionTemplate.execute(status -> {
+            User saved = saveUser(user);
+            walletService.createFor(saved.getId());
+            return saved;
+        });
     }
 
     /** Only the user INSERT is inside the try block: a wallet error must not look like a duplicate user. */
@@ -64,11 +76,13 @@ public class RegistrationService {
     }
 
     private static BusinessException duplicateError(DataIntegrityViolationException ex) {
-        String message = String.valueOf(ex.getMostSpecificCause().getMessage());
-        if (message.contains("users_phone_key")) {
+        // Not the message: PostgreSQL repeats the email in it, and the user chooses the email.
+        String constraint =
+                ex.getCause() instanceof ConstraintViolationException violation ? violation.getConstraintName() : null;
+        if ("users_phone_key".equals(constraint)) {
             return new BusinessException(ErrorCode.PHONE_ALREADY_EXISTS);
         }
-        if (message.contains("users_email_key")) {
+        if ("users_email_key".equals(constraint)) {
             return new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         throw ex;
