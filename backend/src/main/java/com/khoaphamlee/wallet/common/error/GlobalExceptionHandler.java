@@ -12,6 +12,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -70,6 +71,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("Could not get a database lock: {}", ex.getMostSpecificCause().getMessage());
         ErrorCode errorCode = ErrorCode.SERVICE_BUSY;
         return ResponseEntity.status(errorCode.status()).body(toProblem(errorCode, errorCode.title()));
+    }
+
+    /** A controller read a header with characters that Spring Security does not allow. */
+    @ExceptionHandler(RequestRejectedException.class)
+    ResponseEntity<ProblemDetail> handleRejectedRequest(RequestRejectedException ex) {
+        ErrorCode errorCode = ErrorCode.VALIDATION_ERROR;
+        return ResponseEntity.status(errorCode.status()).body(toProblem(errorCode, "A header is malformed"));
     }
 
     /** Anything we did not expect. Log the details, but never send them to the client. */

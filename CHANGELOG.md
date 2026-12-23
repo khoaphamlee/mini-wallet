@@ -7,10 +7,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Added
 
 - Rate limits: login and registration 5 per minute per IP address, transfers 10 and recipient lookups 20 per minute per user. Over a limit the API returns 429 `RATE_LIMITED` with `Retry-After`
+- Audit log in the new table `audit_logs`: logins, failed logins with the reason, and setting, changing and locking the PIN, with IP address and browser
 
 ### Fixed
 
 - Registration returned 500 for a password longer than 72 bytes in UTF-8 and for a name with a NUL character. Both now return 400 `VALIDATION_ERROR` with the wrong field. Names with other control characters, such as line breaks, are refused too
+- A header with characters that are not allowed, for example in `Idempotency-Key`, returned 500. It now returns 400 `VALIDATION_ERROR`
 
 ## [0.1.0] - 2026-12-23
 

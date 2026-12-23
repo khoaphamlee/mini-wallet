@@ -153,14 +153,19 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 | --- | --- | --- | --- |
 | id | BIGINT | PK, identity | |
-| actor_id | UUID | NULL, FK → users.id | NULL khi là job hệ thống |
-| action | VARCHAR(50) | NOT NULL | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `PIN_CHANGED`, `WALLET_LOCKED`, ... |
+| actor_id | UUID | NULL, FK → users.id | NULL khi là job hệ thống, hoặc đăng nhập sai với email không tồn tại. Với `LOGIN_FAILED`, đây là tài khoản bị thử đăng nhập, không chứng minh chính chủ đã làm |
+| action | VARCHAR(50) | NOT NULL | `LOGIN_SUCCESS`, `LOGIN_FAILED`, `PIN_SET`, `PIN_CHANGED`, `PIN_LOCKED`; `WALLET_LOCKED`, `WALLET_UNLOCKED` (làm cùng #47). Không có `CHECK`, để thêm hành động mới không cần migration |
 | target_type | VARCHAR(30) | NULL | |
 | target_id | VARCHAR(64) | NULL | |
 | ip | VARCHAR(45) | NULL | Đủ cho IPv6 |
-| user_agent | VARCHAR(300) | NULL | |
-| metadata | JSONB | NULL | Ví dụ lý do khóa ví. Không ghi mật khẩu, PIN, token |
+| user_agent | VARCHAR(300) | NULL | Cắt còn 300 ký tự. NULL nếu header chứa ký tự không hợp lệ |
+| metadata | JSONB | NULL | Ví dụ lý do đăng nhập sai (`UNKNOWN_EMAIL`, `WRONG_PASSWORD`, `USER_DISABLED`), lý do khóa ví. Không ghi mật khẩu, PIN, token, hay email người lạ gõ vào |
 | created_at | TIMESTAMPTZ | NOT NULL | |
+
+Ràng buộc bảng:
+
+- Bảng chỉ INSERT. Trigger `audit_logs_insert_only` từ chối `UPDATE`, `DELETE` và `TRUNCATE`. Dùng trigger thay cho `REVOKE`, vì ứng dụng là chủ của bảng nên tự cấp lại quyền được. Muốn xóa log cũ thì phải tắt trigger bằng một migration.
+- Dòng log nằm chung transaction với hành động: lưu cả hai hoặc không lưu gì. Đăng nhập sai và PIN sai vẫn commit dù API trả lỗi (`noRollbackFor`).
 
 ## Index
 
