@@ -49,8 +49,9 @@ flowchart TB
 | `wallet` | Tạo ví, đọc số dư, khóa/mở ví, khóa dòng ví khi chuyển tiền | `auth` (tạo ví khi đăng ký), `transfer`, `payment` |
 | `transfer` | Tra cứu người nhận. Chuyển tiền: kiểm tra nghiệp vụ, hạn mức, điều phối transaction | Controller |
 | `payment` | Lệnh nạp tiền, gọi cổng thanh toán, xử lý callback, hết hạn lệnh treo | Controller, job |
-| `transaction` | Sở hữu bảng `transactions`: tạo giao dịch, tìm theo idempotency key | `transfer`, `payment` |
-| `ledger` | Ghi dòng sổ cái, đối soát | `transfer`, `payment`, job |
+| `transaction` | Sở hữu bảng `transactions`: tạo giao dịch, tìm theo idempotency key, truy vấn lịch sử | `transfer`, `payment`, `history` |
+| `history` | Lịch sử giao dịch của người dùng: chỉ đọc, ghép dữ liệu từ `transaction`, `ledger`, `wallet`, `auth`. Dùng lại `Recipient` và `TransactionResponse` của `transfer` | Controller |
+| `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch, đối soát | `transfer`, `payment`, `history`, job |
 | `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
 

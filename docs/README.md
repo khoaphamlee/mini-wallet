@@ -6,6 +6,7 @@
 | [architecture.md](architecture.md) | Module, luồng chuyển tiền và nạp tiền, idempotency, bảo mật, lỗi, triển khai | Khi thiết kế hoặc review code |
 | [database.md](database.md) | Bảng, ràng buộc, index, DBML cho dbdiagram.io | Khi viết migration Flyway |
 | [openapi.yaml](openapi.yaml) | Đặc tả REST API | Khi viết controller và frontend. Mở bằng [Swagger Editor](https://editor.swagger.io) |
+| [performance.md](performance.md) | Kết quả đo hiệu năng và lý do chọn câu truy vấn (viết bằng tiếng Anh) | Khi sửa truy vấn hoặc index |
 | [adr/](adr/) | Các quyết định kiến trúc và lý do | Khi ai đó hỏi "tại sao làm vậy?" |
 
 ## Danh sách ADR

@@ -6,8 +6,12 @@ import com.khoaphamlee.wallet.auth.domain.UserStatus;
 import com.khoaphamlee.wallet.auth.infra.UserRepository;
 import com.khoaphamlee.wallet.common.error.BusinessException;
 import com.khoaphamlee.wallet.common.error.ErrorCode;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,5 +70,13 @@ public class UserService {
         return users.findById(userId)
                 .map(UserSummary::from)
                 .orElseThrow(() -> new IllegalStateException("User " + userId + " does not exist"));
+    }
+
+    /** Like {@link #getSummary} for many users with one query, by user id. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UserSummary> getSummaries(Collection<UUID> userIds) {
+        return users.findAllById(userIds).stream()
+                .map(UserSummary::from)
+                .collect(Collectors.toMap(UserSummary::id, Function.identity()));
     }
 }
