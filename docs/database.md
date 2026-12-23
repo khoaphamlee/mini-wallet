@@ -141,8 +141,8 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | id | UUID | PK | Bên nhận dùng làm khóa chống xử lý trùng |
 | aggregate_type | VARCHAR(30) | NOT NULL | Ví dụ `TRANSACTION` |
 | aggregate_id | UUID | NOT NULL | |
-| event_type | VARCHAR(50) | NOT NULL | Ví dụ `TransferSucceeded`, `TopupSucceeded` |
-| payload | JSONB | NOT NULL | |
+| event_type | VARCHAR(50) | NOT NULL | `TransferSucceeded`, `TopupSucceeded`. Không có `CHECK`, để thêm sự kiện mới không cần migration |
+| payload | JSONB | NOT NULL | Id giao dịch, mã tham chiếu, id người dùng, số tiền, ghi chú, thời điểm. Không có email, số điện thoại, tên |
 | status | VARCHAR(20) | NOT NULL, CHECK IN (`NEW`, `SENT`, `FAILED`) | |
 | attempts | SMALLINT | NOT NULL, DEFAULT 0 | Quá 10 lần thì chuyển `FAILED` để xem tay |
 | created_at | TIMESTAMPTZ | NOT NULL | |

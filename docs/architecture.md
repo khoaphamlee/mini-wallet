@@ -55,6 +55,7 @@ flowchart TB
 | `admin` | Admin xem, khóa, mở ví: ghép `wallet`, `auth` (chủ ví) và `audit`. Tách riêng vì `wallet` không được phụ thuộc `auth` | Controller |
 | `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch | `transfer`, `payment`, `history` |
 | `reconciliation` | Đối soát hằng đêm: so số dư, giao dịch và sổ cái bằng SQL | Job |
+| `outbox` | Lưu sự kiện chung transaction với giao dịch (ADR 0004) | `transfer`, `payment` |
 | `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
 
@@ -123,6 +124,7 @@ Các điểm quan trọng:
 - **Admin khóa ví trong lúc đang chuyển tiền.** Cả hai đều khóa dòng ví trước. Ai đến trước thì xong trước: lệnh chuyển đang chạy hoàn tất rồi ví mới bị khóa, lệnh đến sau thấy ví đã khóa và bị từ chối.
 - **Ví bị khóa.** `POST /transfers` trả `WALLET_LOCKED` cho cả ví gửi và ví nhận (US-08), còn tra cứu người nhận trả `RECIPIENT_NOT_FOUND`.
 - **Lỗi trong transaction.** Mọi exception làm rollback toàn bộ. Không có trạng thái nửa vời: hoặc đủ giao dịch, ledger, số dư, outbox, hoặc không có gì.
+- **Sự kiện.** `TransferSucceeded` và `TopupSucceeded` chỉ chứa id của người dùng, không chứa email, số điện thoại hay tên. Bên nhận tự tra khi cần. Không ghi được sự kiện thì tiền cũng không chuyển.
 - **Khi có lỗi.** Mọi request lỗi đều không trừ tiền, nên key trong Redis bị xóa để client gửi lại được (xem mục 5).
 
 ## 4. Luồng nạp tiền
