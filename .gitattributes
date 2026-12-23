@@ -1,0 +1,5 @@
+# Text files are stored with LF. Files that Linux containers read keep it on Windows too.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
