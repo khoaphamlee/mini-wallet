@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #16. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #17. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is in progress: #15 and #16 are done, #17 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is in progress: #15 to #17 are done, #18 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -37,8 +37,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 - [ ] Week 7 — Idempotency and frontend
   - [x] [#15] Idempotency-Key with Redis (US-09), ADR 0007 (PR #37)
-  - [x] [#16] Concurrency test: 100 parallel transfers (NFR-1)
-  - [ ] [#17] Frontend: project setup and login page
+  - [x] [#16] Concurrency test: 100 parallel transfers (NFR-1) (PR #38)
+  - [x] [#17] Frontend: project setup and login page
   - [ ] [#18] Frontend: home and transfer screens
 
 ### Not started
@@ -159,6 +159,17 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - The 3-second lock timeout (see "Transfer behaviour") also applies here: a callback that cannot get a lock returns 503, and the gateway can send it again.
 - `raw_callback` keeps the callback that decided the result, including its signature. Ignored callbacks do not overwrite it. `UNIQUE (provider_ref)` stops one payment from paying two orders; that returns 500 and rolls everything back.
 
+**Frontend**
+
+- `frontend/`: React 19, TypeScript, Vite, React Router, plain CSS, no state or UI library. Lint with oxlint (from the Vite template), tests with Vitest and Testing Library. Texts on the page are in Vietnamese; code and comments are in English.
+- All API calls go through `request` in `src/api/client.ts`. It adds the token, refreshes it on 401 and throws `ApiError` with the backend's `code`. Texts are chosen by `code` in `errorMessages.ts`, never from `title` or `detail`. Add the codes for transfers there in #18.
+- Tokens are only in a variable in `src/api/session.ts`, so reloading the page logs the user out (acceptance criterion of #17).
+- Only one refresh runs at a time, and a late 401 uses the tokens that are already there. The backend treats a reused refresh token as theft and ends every session of the user. Only a 401 from the refresh ends the session in the browser; a 503 or network error does not.
+- The app calls `/api` on its own origin. Vite passes it to `localhost:8080` in development; Caddy will do it in production (week 11). The port must stay 5173, because the backend checks the `Origin` header against `app.cors.allowed-origins`.
+- Forms use browser validation for simple rules. The backend decides the rest, and its `errors` list marks the wrong fields.
+- `HomePage` only shows the user's name until #18.
+- CI: the jobs `backend` and `frontend` run in parallel. `build`, the only check that the ruleset requires, succeeds only if both do. It uses `if: always()`, because GitHub treats a skipped required check as passed.
+
 **Tests**
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
@@ -175,7 +186,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 227 tests passed locally with #16.
+- **Failing tests:** none known. All 227 backend tests passed with #16, and all 19 frontend tests with #17.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -183,7 +194,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
   - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
-  - `README.md` "Status" line is outdated (still says project setup in progress).
   - No root `.gitattributes`. The Windows checkout uses CRLF, the Mac and CI use LF; consider `* text=auto eol=lf` (then `git add --renormalize .`). Running git from a Linux shell on the Windows checkout shows every file as modified; use Windows git or `git -c core.autocrlf=true status`.
   - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
   - CI still runs `chmod +x mvnw`; harmless, remove once `mvnw` is committed with the executable bit.
@@ -192,8 +202,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #16 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/frontend-setup`.
-2. Implement **#17**: frontend project setup and login page.
-3. Then #18: home and transfer screens.
-4. Housekeeping when convenient: update the README status, add `.gitattributes`.
+1. After the #17 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/frontend-transfer`.
+2. Implement **#18**: home and transfer screens. A user also needs a way to set the first PIN before a transfer.
+3. Then #19 (transaction history API), #20 and the `v0.1.0` release (#21).
+4. Housekeeping when convenient: add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

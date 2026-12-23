@@ -1,0 +1,29 @@
+import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { useLoggedIn } from './api/session'
+import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
+import { RegisterPage } from './pages/RegisterPage'
+
+/**
+ * Sends the user to the right side when they log in or out. This is only for convenience: the data is
+ * protected by the backend, which checks the token on every request.
+ */
+function Only({ when, otherwise }: { when: boolean; otherwise: string }) {
+  return when ? <Outlet /> : <Navigate to={otherwise} replace />
+}
+
+export function App() {
+  const loggedIn = useLoggedIn()
+  return (
+    <Routes>
+      <Route element={<Only when={loggedIn} otherwise="/login" />}>
+        <Route path="/" element={<HomePage />} />
+      </Route>
+      <Route element={<Only when={!loggedIn} otherwise="/" />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

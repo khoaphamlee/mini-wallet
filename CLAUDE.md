@@ -21,6 +21,8 @@ Run from `backend/`. Docker must be running (tests use Testcontainers).
 
 In Windows PowerShell use `.\mvnw`.
 
+Frontend, run from `frontend/`: `npm install`, `npm run dev` (port 5173, needs the backend on 8080), `npm run lint`, `npm test`, `npm run build`.
+
 ## Working agreement with the user
 
 - The user is a junior developer preparing for job interviews. Claude writes the code; the user runs `spotless:apply` and `verify`, commits, opens the PR and merges.
