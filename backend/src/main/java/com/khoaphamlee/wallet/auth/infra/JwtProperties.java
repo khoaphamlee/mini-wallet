@@ -22,4 +22,11 @@ public record JwtProperties(String secret, Duration accessTokenTtl, Duration ref
             throw new IllegalStateException("app.jwt.secret must be at least " + MIN_SECRET_BYTES + " bytes");
         }
     }
+
+    /** Records print every field by default; never let the secret end up in a log. */
+    @Override
+    public String toString() {
+        return "JwtProperties[secret=***, accessTokenTtl=" + accessTokenTtl + ", refreshTokenTtl=" + refreshTokenTtl
+                + "]";
+    }
 }

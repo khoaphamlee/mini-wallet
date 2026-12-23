@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs only read the code, so a compromised dependency cannot push or change anything on GitHub.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: backend

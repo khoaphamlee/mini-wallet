@@ -15,6 +15,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -27,6 +28,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
+
+    private static final String CONTENT_SECURITY_POLICY =
+            "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
     /** Endpoints that work without a token: you cannot have a token before you log in. */
     private static final String[] PUBLIC_POST_ENDPOINTS = {
@@ -46,6 +50,11 @@ public class SecurityConfig {
                 // automatically, so CSRF protection is not needed for this API.
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
+                // Added to the defaults of Spring Security (nosniff, no framing, no caching, HSTS on HTTPS).
+                // The API returns JSON, which needs no scripts, styles or images. The only page is the one of
+                // the mock gateway, and it has just a form. The headers of the frontend are Caddy's job.
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN)))
                 .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, PUBLIC_POST_ENDPOINTS)
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/error")

@@ -52,6 +52,10 @@ management:
         include: health,info
 
 logging:
+  level:
+    # At DEBUG this class logs the refused value of an invalid field, which can be a password or a PIN.
+    # Set here, it stays off even if someone turns on DEBUG for Spring.
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
   pattern:
     # Adds the trace id from TraceIdFilter to every log line, e.g. "INFO [6f1c2a9b8e7d4c3b]".
     level: "%5p [%X{traceId:-}]"

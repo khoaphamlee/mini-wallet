@@ -8,6 +8,7 @@ One-page specification for contributors and coding agents. It condenses the desi
 | Modules, flows, idempotency, security, errors, jobs, deployment | [`docs/architecture.md`](docs/architecture.md) |
 | Tables, constraints, indexes, DBML | [`docs/database.md`](docs/database.md), [`docs/erd.png`](docs/erd.png) |
 | REST API contract | [`docs/openapi.yaml`](docs/openapi.yaml) |
+| Security review (OWASP Top 10) | [`docs/security.md`](docs/security.md) |
 | Architecture decisions | [`docs/adr/`](docs/adr/) (0001–0008) |
 
 ## 1. Product

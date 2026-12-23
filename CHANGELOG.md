@@ -10,6 +10,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Audit log in the new table `audit_logs`: logins, failed logins with the reason, and setting, changing and locking the PIN, with IP address and browser
 - `GET /admin/wallets/{id}` and `PATCH /admin/wallets/{id}/status`: an admin can see, lock and unlock a customer's wallet. Every change is in the audit log with its reason
 
+### Security
+
+- Spring Boot 4.1.4 with Tomcat 11.0.30, because 4.1.2 has known vulnerabilities. The affected features are not used here
+- `Content-Security-Policy` and `Referrer-Policy` on every response of the API
+- Passwords and PINs with a wrong format are no longer logged when DEBUG logs of Spring are on
+- PostgreSQL and Redis from `docker-compose.yml` only accept connections from the same computer
+
 ### Fixed
 
 - Registration returned 500 for a password longer than 72 bytes in UTF-8 and for a name with a NUL character. Both now return 400 `VALIDATION_ERROR` with the wrong field. Names with other control characters, such as line breaks, are refused too
