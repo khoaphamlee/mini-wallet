@@ -30,6 +30,11 @@ spring:
           time_zone: UTC
   flyway:
     locations: classpath:db/migration
+  task:
+    scheduling:
+      pool:
+        # One thread per job. With the default of one, a long reconciliation would stop the others.
+        size: 2
 
 server:
   shutdown: graceful

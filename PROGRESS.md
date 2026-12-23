@@ -53,8 +53,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 ### In progress
 
 - [ ] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
-  - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09)
-  - [ ] [#60] Nightly balance reconciliation (US-12)
+  - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09) (PR #65)
+  - [x] [#60] Nightly balance reconciliation (US-12)
   - [ ] [#61] Outbox: save events with the money
   - [ ] [#62] Outbox relay: publish events to RabbitMQ
   - [ ] [#63] Email when money is received
@@ -212,6 +212,10 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `SchedulingConfig` turns on `@Scheduled`, unless `app.jobs.enabled` is `false`. Tests switch it off and call the jobs themselves. `SchedulingConfigTests` checks the schedules.
 - `TopupExpiryJob` runs every minute, and once at startup. Every order has its own transaction and is locked like in a callback, so one broken order does not stop the others, and the order of job and callback does not matter.
 - A successful payment for an order that the job already closed is saved with `recordLatePayment` and logs the same WARN as before, so the query for refunds above still finds it. Only the first one is saved. A failed payment after the job is ignored.
+- `ReconciliationJob` runs at 02:00 Vietnam time. If the application is down at that moment, that night is skipped. It only reports: a person decides about a wrong balance. Alerts follow with the monitoring in week 11.
+- Module `reconciliation` reads the tables of other modules with SQL, an exception to the module rules (see `docs/architecture.md`). Each check is one statement, so it sees one moment and a transfer in progress causes no false alarm.
+- `spring.task.scheduling.pool.size` is the number of jobs. Raise it with every new job.
+- `ReconciliationJobTests` has its own database, because other tests change balances directly.
 
 **Transaction history behaviour**
 

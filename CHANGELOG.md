@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Audit log in the new table `audit_logs`: logins, failed logins with the reason, and setting, changing and locking the PIN, with IP address and browser
 - `GET /admin/wallets/{id}` and `PATCH /admin/wallets/{id}/status`: an admin can see, lock and unlock a customer's wallet. Every change is in the audit log with its reason
 - Top-ups that nobody pays within 15 minutes become `FAILED` with the reason `PAYMENT_EXPIRED`. A payment that arrives after that is saved for a manual refund
+- Nightly reconciliation at 02:00 Vietnam time: compares balances, transactions and the ledger, and logs every difference as `ERROR`
 
 ### Security
 

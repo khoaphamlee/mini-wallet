@@ -24,7 +24,7 @@ It is a portfolio project built the way a production team would build it: requir
 
 **Since the MVP:** rate limits per user and per IP address, shared through Redis; an insert-only audit log for logins and PIN changes; admins can lock and unlock wallets through the API.
 
-**Planned:** email notifications through RabbitMQ, nightly balance reconciliation.
+**Planned:** email notifications through RabbitMQ.
 
 ## Engineering highlights
 

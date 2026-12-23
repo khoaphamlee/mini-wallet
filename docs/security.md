@@ -63,7 +63,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 - **Protection:** a payment callback needs a valid HMAC signature and the right amount. Ledger entries are only inserted, never changed. Changes reach `main` only through a pull request with a green build. JSON is read into fixed record types only.
 - **Shown by:** `MockCallbackApiTests`, `LedgerEntryRepositoryTests`.
-- **Open risks:** only the code protects the ledger, not the database. The nightly reconciliation follows in week 10. The application owns its tables, so stolen database credentials are enough to change the ledger ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)).
+- **Open risks:** only the code protects the ledger, not the database. The nightly reconciliation finds balances and transactions that do not match the ledger, but not a change that keeps all sums equal. The application owns its tables, so stolen database credentials are enough to change the ledger ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)).
 
 ## A09 Security Logging and Alerting Failures
 
