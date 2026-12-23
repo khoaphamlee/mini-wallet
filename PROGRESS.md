@@ -48,8 +48,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008 (PR #50)
   - [x] [#46] Audit log for logins and PIN changes (PR #51)
   - [x] [#47] Admin: view, lock and unlock wallets (US-11) (PR #52)
-  - [x] [#48] Cross-access tests for every endpoint (NFR-6)
-  - [ ] [#49] OWASP Top 10 review and dependency scanning, last
+  - [x] [#48] Cross-access tests for every endpoint (NFR-6) (PR #53)
+  - [x] [#49] OWASP Top 10 review and dependency scanning
 
 ### Not started
 
@@ -63,7 +63,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Stack and layout**
 
-- Java 21, Spring Boot 4.1.2, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
+- Java 21, Spring Boot 4.1.4, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
 - Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
 - Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9), `V3` adds `audit_logs` (#46); `outbox_events` later. Never edit a migration that has run.
 - Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
@@ -79,6 +79,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Security review (#49)**
+
+- `docs/security.md` has the review, the open risks and what was fixed.
+- Dependabot alerts and security updates are repository settings, not files. Dependabot opens its pull requests on Mondays, small updates together, major versions one by one.
+- GitHub only reads the libraries named in `pom.xml`. `dependency-submission.yml` sends the complete list after each push to `main`; without it, Dependabot would not warn about Tomcat, for example.
+- CodeQL is not a required check: the ruleset only requires `build`. Look at its result before merging.
+- CodeQL watches a real build of the backend, because it does not see the code that Lombok generates otherwise. It does not scan the tests.
+- When Maven is updated, `distributionSha256Sum` in `maven-wrapper.properties` must change too. Maven Central only has a SHA-512, so compute the SHA-256 after checking that one.
 
 **Cross-access tests (#48)**
 
@@ -236,7 +245,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 345 backend tests passed with #48, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 351 backend tests passed with #49, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token. This also applies to the role: an admin who loses it keeps admin access until the token expires.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
@@ -247,12 +256,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - **Tech debt / housekeeping:**
   - No root `.gitattributes`. The Windows checkout uses CRLF, the Mac and CI use LF; consider `* text=auto eol=lf` (then `git add --renormalize .`). Running git from a Linux shell on the Windows checkout shows every file as modified; use Windows git or `git -c core.autocrlf=true status`.
   - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
-  - CI still runs `chmod +x mvnw`; harmless, remove once `mvnw` is committed with the executable bit.
   - Check that the GitHub Projects board is public.
 - **Environment notes:** two machines are used. Windows (`D:\Project\mini-wallet`): use `cmd` (`mvnw verify`) or PowerShell (`.\mvnw verify`). Mac (`~/mini-wallet`): `./mvnw verify`; its remote is `https://khoaphamlee@github.com/khoaphamlee/mini-wallet.git` with a personal fine-grained token, because the Keychain also holds a work GitHub account. Docker must be running for tests (OrbStack on the Mac).
 
 ## Next steps
 
-1. Implement the last week 9 issue, #49, on its own branch from up-to-date `main`.
+1. Review the first pull requests of Dependabot. Then #54, and the issues for week 10. #55 belongs to week 11.
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

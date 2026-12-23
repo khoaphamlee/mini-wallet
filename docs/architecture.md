@@ -199,7 +199,8 @@ Phía frontend: tạo `Idempotency-Key` khi người dùng xác nhận người 
 | Callback | Chỉ chấp nhận khi chữ ký HMAC hợp lệ và số tiền khớp `payment_orders.amount` |
 | Token ở frontend | Chỉ giữ trong bộ nhớ của trang, không ghi `localStorage`, `sessionStorage` hay cookie, nên tải lại trang là phải đăng nhập lại. Gặp 401 thì tự refresh một lần rồi gửi lại request. Các request cùng gặp 401 dùng chung một lần refresh, vì dùng lại refresh token cũ sẽ bị coi là bị đánh cắp |
 | CORS | Chỉ cho domain của frontend |
-| Log | Không ghi mật khẩu, PIN, token, nội dung header `Authorization` |
+| Header | API gửi `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Cache-Control: no-store`, và HSTS khi chạy HTTPS. Header của frontend do Caddy thêm (tuần 11) |
+| Log | Không ghi mật khẩu, PIN, token, nội dung header `Authorization`. Kiểm chứng bằng `SecretsInLogsTests` |
 | Audit | Ghi `audit_logs` khi đăng nhập (thành công và thất bại), đặt PIN, đổi PIN, PIN bị khóa, khóa/mở ví (admin nào, ví nào, lý do), kèm IP và trình duyệt. Request bị chặn bởi rate limit không được ghi |
 
 ## 7. Xử lý lỗi

@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs only read the code, so a compromised dependency cannot push or change anything on GitHub.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: backend
@@ -24,10 +28,6 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-
-      # The wrapper was committed from Windows without the executable bit.
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
 
       # Runs Spotless check, unit tests and Testcontainers-based integration tests.
       - name: Build and test

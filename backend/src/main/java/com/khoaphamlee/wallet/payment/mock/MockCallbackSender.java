@@ -15,7 +15,15 @@ class MockCallbackSender {
     static final String CALLBACK_PATH = "/api/v1/payments/mock-gateway/callback";
 
     /** {@code PaymentCallbackRequest} in {@code docs/openapi.yaml}. */
-    record Callback(UUID orderId, String providerRef, long amount, PaymentResult status, String signature) {}
+    record Callback(UUID orderId, String providerRef, long amount, PaymentResult status, String signature) {
+
+        /** {@code RestClient} logs the body at DEBUG; keep the signature out, as in {@link MockCallbackRequest}. */
+        @Override
+        public String toString() {
+            return "Callback[orderId=" + orderId + ", providerRef=" + providerRef + ", amount=" + amount + ", status="
+                    + status + ", signature=***]";
+        }
+    }
 
     private final RestClient restClient;
     private final MockGatewaySigner signer;

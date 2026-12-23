@@ -129,6 +129,7 @@ The design documents are written in Vietnamese; newer documents are in English.
 - [API specification (OpenAPI)](docs/openapi.yaml)
 - [Architecture decision records](docs/adr/)
 - [Performance notes](docs/performance.md)
+- [Security review (OWASP Top 10)](docs/security.md)
 - [Changelog](CHANGELOG.md)
 
 ## Conventions
