@@ -20,7 +20,7 @@ class MockGatewayConfig {
         requestFactory.setReadTimeout(Duration.ofSeconds(5));
 
         RestClient restClient = RestClient.builder()
-                .baseUrl(properties.baseUrl())
+                .baseUrl(properties.callbackBaseUrl())
                 .requestFactory(requestFactory)
                 .build();
         return new MockCallbackSender(restClient, signer);

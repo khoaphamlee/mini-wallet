@@ -21,7 +21,7 @@ class MockGatewayTests {
     private static final UUID ORDER_ID = UUID.fromString("11111111-2222-3333-4444-555555555555");
 
     private final MockGatewaySigner signer =
-            new MockGatewaySigner(new MockGatewayProperties("http://wallet.test", SECRET));
+            new MockGatewaySigner(new MockGatewayProperties("http://wallet.test", null, SECRET));
 
     /**
      * The expected value comes from another tool, not from our code:
@@ -73,9 +73,9 @@ class MockGatewayTests {
 
     @Test
     void weakSecretIsRejectedAndSecretIsNeverPrinted() {
-        assertThatThrownBy(() -> new MockGatewayProperties("http://wallet.test", "short"))
+        assertThatThrownBy(() -> new MockGatewayProperties("http://wallet.test", null, "short"))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(new MockGatewayProperties("http://wallet.test", SECRET).toString())
+        assertThat(new MockGatewayProperties("http://wallet.test", null, SECRET).toString())
                 .doesNotContain(SECRET);
     }
 }

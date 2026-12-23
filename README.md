@@ -107,7 +107,7 @@ Integration tests start their own PostgreSQL, Redis, RabbitMQ and Mailpit contai
 
 ### Docker images
 
-Every merge to `main` publishes `ghcr.io/khoaphamlee/mini-wallet/backend` and `.../frontend`, with the commit as tag. To build them yourself:
+To run the whole application as in production, see [`deploy/README.md`](deploy/README.md). Every merge to `main` publishes `ghcr.io/khoaphamlee/mini-wallet/backend` and `.../frontend`, with the commit as tag. To build them yourself:
 
 ```bash
 docker build -t mini-wallet-backend backend
@@ -120,6 +120,7 @@ docker build -t mini-wallet-frontend frontend
 mini-wallet/
 ├── backend/              Spring Boot application
 ├── frontend/             React application
+├── deploy/               The whole application on one server, with Caddy
 ├── docs/                 Requirements, design documents and ADRs
 ├── CHANGELOG.md          What changed in each release
 ├── docker-compose.yml    PostgreSQL, Redis, RabbitMQ and Mailpit for local development

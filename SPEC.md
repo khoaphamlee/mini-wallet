@@ -199,7 +199,7 @@ Java 21, Spring Boot 4.2, Spring Security (OAuth2 Resource Server), Spring Data 
 | --- | --- | --- |
 | Local | `local` (default) | `docker-compose.yml` runs PostgreSQL (port 5433) and Redis; backend runs from the IDE or `mvnw spring-boot:run` |
 | Tests and CI | `local` (default) | Testcontainers starts its own PostgreSQL and Redis and overrides the connection settings |
-| Production | `prod` | Secrets from environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_OWNER_USERNAME`, `DB_OWNER_PASSWORD` (ADR 0009), `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`. Must run behind a reverse proxy with a private address that sets `X-Forwarded-For` (ADR 0008) |
+| Production | `prod` | Secrets from environment variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_OWNER_USERNAME`, `DB_OWNER_PASSWORD` (ADR 0009), `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `RABBITMQ_*`, `MAIL_*`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`. `deploy/compose.yaml` sets all of them. Must run behind a reverse proxy with a private address that sets `X-Forwarded-For` (ADR 0008) |
 | Demo | `prod,demo` | Adds the mock payment gateway: `MOCK_GATEWAY_BASE_URL`, `MOCK_GATEWAY_SECRET` (at least 32 bytes) |
 
 ## 11. Definition of done (per issue)
