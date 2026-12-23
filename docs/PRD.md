@@ -113,6 +113,7 @@ Là khách hàng, tôi muốn nhập số điện thoại và thấy tên ngư�
 
 - Given số điện thoại có ví đang hoạt động, When tra cứu, Then thấy họ tên đã che bớt (ví dụ `NGUYEN V*** A`).
 - Given số điện thoại không tồn tại, When tra cứu, Then trả lỗi `RECIPIENT_NOT_FOUND`.
+- Given người nhận bị vô hiệu hóa hoặc ví bị khóa, When tra cứu, Then cũng trả `RECIPIENT_NOT_FOUND`, để không lộ trạng thái tài khoản.
 
 ### US-08. Chuyển tiền (F6)
 

@@ -260,11 +260,15 @@ paths:
     get:
       tags: [Transfers]
       summary: Look up a recipient by phone number before transferring
+      description: |
+        Returns 404 `RECIPIENT_NOT_FOUND` for an unknown phone number, a disabled user, and a missing or
+        locked wallet. The answers are the same, so the sender cannot tell these cases apart.
       operationId: lookupRecipient
       parameters:
         - name: phone
           in: query
           required: true
+          description: Vietnamese mobile number starting with `0`, `84` or `+84`. Encode `+` as `%2B`.
           schema:
             type: string
             example: '+84901234567'
@@ -275,6 +279,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecipientResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -727,6 +733,8 @@ components:
           example: '+84907654321'
         maskedName:
           type: string
+          description: |
+            Words between the first and the last are masked. With one or two words, the first is masked.
           example: NGUYEN V*** A
 
     TransferRequest:
