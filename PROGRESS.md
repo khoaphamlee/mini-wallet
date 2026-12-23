@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, after release `v0.1.0`. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, during week 10. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–8 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 9 (security) is in progress.
+**Status:** weeks 1–9 of the 12-week plan are done. The MVP is release `v0.1.0`. Week 10 (events and reconciliation) is in progress.
 
 ## Milestones
 
@@ -42,18 +42,25 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#20] Frontend: transaction history screen and top-up flow (PR #42)
   - [x] [#21] Release `v0.1.0` (PR #43)
 
-### In progress
-
-- [ ] Week 9 — Security (GitHub milestone "Week 9 – Security")
+- [x] Week 9 — Security (GitHub milestone "Week 9 – Security")
   - [x] [#45] Rate limiting with Bucket4j on Redis (BR-14), ADR 0008 (PR #50)
   - [x] [#46] Audit log for logins and PIN changes (PR #51)
   - [x] [#47] Admin: view, lock and unlock wallets (US-11) (PR #52)
   - [x] [#48] Cross-access tests for every endpoint (NFR-6) (PR #53)
-  - [x] [#49] OWASP Top 10 review and dependency scanning
+  - [x] [#49] OWASP Top 10 review and dependency scanning (PR #56)
+  - [x] [#54] Hash the password outside the registration transaction (PR #64)
+
+### In progress
+
+- [ ] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
+  - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09)
+  - [ ] [#60] Nightly balance reconciliation (US-12)
+  - [ ] [#61] Outbox: save events with the money
+  - [ ] [#62] Outbox relay: publish events to RabbitMQ
+  - [ ] [#63] Email when money is received
 
 ### Not started
 
-- [ ] Week 10 — Events and reconciliation: outbox, RabbitMQ, email on money received; nightly reconciliation; expire pending top-ups
 - [ ] Week 11 — Deployment and monitoring: Dockerfile, CD pipeline, VPS, HTTPS, domain; Prometheus, Grafana, alerts, backup
 - [ ] Week 12 — Measure and polish: k6 load test (add the results to `docs/performance.md`), README, demo GIF, runbook, tag `v1.0.0`
 
@@ -63,7 +70,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Stack and layout**
 
-- Java 21, Spring Boot 4.1.4, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
+- Java 21, Spring Boot 4.2.1, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`). Testcontainers uses the same pinned images.
 - Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
 - Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9), `V3` adds `audit_logs` (#46); `outbox_events` later. Never edit a migration that has run.
 - Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
@@ -195,10 +202,16 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `MockCallbackController` (in `payment.mock`, same profiles) checks the signature first, in constant time, then calls `PaymentCallbackService.handle`, which any gateway can use. With an invalid signature, the answer is the same whether the order exists or not, and the WARN log contains only the order id, because other fields are untrusted text. Before adding a second gateway, also check that the callback comes from the order's `provider`.
 - `handle` is one database transaction. Lock order: payment order, then the user's wallet. A repeated callback waits for the order lock, sees that the order is no longer `CREATED`, and gets 200. `SYSTEM_TOPUP` is never read, locked or updated: its id comes from the transaction. The ledger foreign key still takes a shared `FOR KEY SHARE` lock on its row, which top-ups can hold together.
 - New error codes: 400 `INVALID_SIGNATURE` and `AMOUNT_MISMATCH`, 404 `PAYMENT_ORDER_NOT_FOUND`. Nothing is saved in these cases.
-- An order past `expires_at` becomes `EXPIRED` and its transaction `FAILED` / `PAYMENT_EXPIRED`, even if the expiry job (week 10) has not run. If the wallet was locked after the order was created, BR-08 wins: the order is `PAID`, the transaction is `FAILED` / `WALLET_LOCKED`, and nothing is credited. If the payment succeeded, both cases log a WARN that asks for a manual refund. To find these payments: `PAID` orders with a `FAILED` transaction, and `EXPIRED` orders whose `raw_callback` has status `SUCCESS`.
+- An order past `expires_at` becomes `EXPIRED` and its transaction `FAILED` / `PAYMENT_EXPIRED`, even if the expiry job has not run yet. If the wallet was locked after the order was created, BR-08 wins: the order is `PAID`, the transaction is `FAILED` / `WALLET_LOCKED`, and nothing is credited. If the payment succeeded, both cases log a WARN that asks for a manual refund. To find these payments: `PAID` orders with a `FAILED` transaction, and `EXPIRED` orders whose `raw_callback` has status `SUCCESS`.
 - `WalletService.creditIfActive` locks the wallet row and returns the new balance, or empty for a locked wallet. It does not throw in that case, because an exception would mark the caller's transaction as rollback-only. Do not load the same wallet earlier in the transaction: Hibernate could return that old copy. #13 must follow the same rule.
 - The 3-second lock timeout (see "Transfer behaviour") also applies here: a callback that cannot get a lock returns 503, and the gateway can send it again.
 - `raw_callback` keeps the callback that decided the result, including its signature. Ignored callbacks do not overwrite it. `UNIQUE (provider_ref)` stops one payment from paying two orders; that returns 500 and rolls everything back.
+
+**Background jobs**
+
+- `SchedulingConfig` turns on `@Scheduled`, unless `app.jobs.enabled` is `false`. Tests switch it off and call the jobs themselves. `SchedulingConfigTests` checks the schedules.
+- `TopupExpiryJob` runs every minute, and once at startup. Every order has its own transaction and is locked like in a callback, so one broken order does not stop the others, and the order of job and callback does not matter.
+- A successful payment for an order that the job already closed is saved with `recordLatePayment` and logs the same WARN as before, so the query for refunds above still finds it. Only the first one is saved. A failed payment after the job is ignored.
 
 **Transaction history behaviour**
 
@@ -261,6 +274,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. The issues for week 10. #55 belongs to week 11.
+1. The next open issue of week 10. #55 belongs to week 11.
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

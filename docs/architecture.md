@@ -159,7 +159,8 @@ sequenceDiagram
 - Nếu cổng báo thanh toán thành công mà rơi vào một trong hai trường hợp trên, ứng dụng ghi log WARN để hoàn tiền thủ công (hoàn tiền tự động nằm ngoài phạm vi).
 - Luôn trả 200 cho callback hợp lệ, kể cả khi bỏ qua, để cổng thanh toán không gửi lại mãi.
 - Ví hệ thống `SYSTEM_TOPUP` chỉ được ghi dòng ledger, không bị khóa (ADR 0005).
-- Job chạy mỗi phút chuyển các đơn `CREATED` đã quá `expires_at` sang `EXPIRED`, giao dịch tương ứng sang `FAILED`.
+- Job chạy mỗi phút chuyển các đơn `CREATED` đã quá `expires_at` sang `EXPIRED`, giao dịch tương ứng sang `FAILED`. Mỗi đơn có transaction riêng và dùng cùng khóa dòng với callback, nên một đơn lỗi không chặn các đơn khác, và job với callback đến cùng lúc chỉ cho một kết quả.
+- Callback báo thành công đến sau khi job đã đóng đơn: không cộng tiền, nhưng `provider_ref` và `raw_callback` vẫn được lưu và log WARN, để tìm được khoản cần hoàn.
 
 **Cổng thanh toán giả lập (MOCK)** là một controller trong chính ứng dụng, chỉ bật ở profile `local` và `demo`:
 
@@ -251,6 +252,8 @@ Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bản
 | Outbox relay | Mỗi 2 giây | Lấy tối đa 100 sự kiện `NEW` bằng `FOR UPDATE SKIP LOCKED`, gửi RabbitMQ, đánh dấu `SENT` |
 | Hết hạn lệnh nạp | Mỗi phút | `payment_orders` quá `expires_at` thành `EXPIRED`, giao dịch thành `FAILED` |
 | Đối soát | 02:00 hằng ngày (giờ Việt Nam) | So `balance` với tổng ledger mỗi ví, kiểm tra tổng toàn hệ thống bằng 0, tính lại số dư ví hệ thống |
+
+Tắt mọi job bằng `app.jobs.enabled=false` (test dùng cách này và tự gọi job).
 
 Ứng dụng chạy một instance nên `@Scheduled` là đủ. Khi chạy nhiều instance thì thêm ShedLock để mỗi job chỉ chạy ở một nơi.
 

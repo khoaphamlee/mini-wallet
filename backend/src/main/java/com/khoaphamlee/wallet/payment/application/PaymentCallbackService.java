@@ -70,6 +70,11 @@ public class PaymentCallbackService {
                     order.getAmount());
             throw new BusinessException(ErrorCode.AMOUNT_MISMATCH);
         }
+        if (order.isExpiredWithoutPayment() && callback.result() == PaymentResult.SUCCESS) {
+            order.recordLatePayment(callback.providerRef(), callback.rawJson());
+            warnPaidTooLate(order);
+            return;
+        }
         if (!order.isOpen()) {
             log.info(
                     "Ignored {} callback for order {}, which is already {}",
@@ -95,8 +100,12 @@ public class PaymentCallbackService {
         order.markExpired(callback.providerRef(), callback.rawJson());
         transactionService.markFailed(order.getTransactionId(), FailureReason.PAYMENT_EXPIRED);
         if (callback.result() == PaymentResult.SUCCESS) {
-            log.warn("Order {} was paid after it expired: refund it manually", order.getId());
+            warnPaidTooLate(order);
         }
+    }
+
+    private static void warnPaidTooLate(PaymentOrder order) {
+        log.warn("Order {} was paid after it expired: refund it manually", order.getId());
     }
 
     private void complete(PaymentOrder order, PaymentCallback callback) {

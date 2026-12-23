@@ -118,7 +118,7 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | amount | BIGINT | NOT NULL, CHECK (amount > 0) | Đối chiếu với số tiền trong callback |
 | status | VARCHAR(20) | NOT NULL, CHECK IN (`CREATED`, `PAID`, `FAILED`, `EXPIRED`) | |
 | payment_url | VARCHAR(500) | NOT NULL | |
-| raw_callback | JSONB | NULL | Callback đã quyết định kết quả của đơn (gồm cả chữ ký), để tra soát. Callback bị bỏ qua không ghi đè |
+| raw_callback | JSONB | NULL | Callback đã quyết định kết quả của đơn (gồm cả chữ ký), hoặc callback thanh toán thành công đến sau khi job đã đóng đơn, để tra soát. Callback bị bỏ qua không ghi đè |
 | expires_at | TIMESTAMPTZ | NOT NULL | created_at + 15 phút (BR-09) |
 | created_at | TIMESTAMPTZ | NOT NULL | |
 | updated_at | TIMESTAMPTZ | NOT NULL | |

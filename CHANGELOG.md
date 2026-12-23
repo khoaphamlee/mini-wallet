@@ -9,10 +9,11 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Rate limits: login and registration 5 per minute per IP address, transfers 10 and recipient lookups 20 per minute per user. Over a limit the API returns 429 `RATE_LIMITED` with `Retry-After`
 - Audit log in the new table `audit_logs`: logins, failed logins with the reason, and setting, changing and locking the PIN, with IP address and browser
 - `GET /admin/wallets/{id}` and `PATCH /admin/wallets/{id}/status`: an admin can see, lock and unlock a customer's wallet. Every change is in the audit log with its reason
+- Top-ups that nobody pays within 15 minutes become `FAILED` with the reason `PAYMENT_EXPIRED`. A payment that arrives after that is saved for a manual refund
 
 ### Security
 
-- Spring Boot 4.1.4 with Tomcat 11.0.30, because 4.1.2 has known vulnerabilities. The affected features are not used here
+- Spring Boot 4.2.1, because 4.1.2 and its Tomcat 11.0.27 have known vulnerabilities. The affected features are not used here
 - `Content-Security-Policy` and `Referrer-Policy` on every response of the API
 - Passwords and PINs with a wrong format are no longer logged when DEBUG logs of Spring are on
 - PostgreSQL and Redis from `docker-compose.yml` only accept connections from the same computer

@@ -1,5 +1,8 @@
 # Tests only. Spring Boot reads this file on top of src/main/resources/application.yaml.
 app:
+  jobs:
+    # Tests call the jobs themselves.
+    enabled: false
   rate-limit:
     # All tests call the API from 127.0.0.1. The rate limit tests turn it on again.
     enabled: false
