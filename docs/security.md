@@ -43,7 +43,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 ## A05 Injection
 
-- **Protection:** all SQL uses parameters, including the two native queries. Request bodies are validated, and text fields refuse control characters. React escapes text, and the frontend never inserts HTML. The page of the mock gateway contains only ids, numbers and enum names.
+- **Protection:** all SQL uses parameters, including the two native queries. Request bodies are validated, and text fields refuse control characters. React escapes text, and the frontend never inserts HTML. Emails are plain text, because the note of a transfer is written by another user. The page of the mock gateway contains only ids, numbers and enum names.
 - **Shown by:** `TransactionRepository`, `RegistrationApiTests`, `AdminWalletApiTests`, CodeQL on every pull request.
 - **Open risks:** none known.
 

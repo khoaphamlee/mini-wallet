@@ -13,8 +13,14 @@ spring:
     port: 5672
     username: wallet
     password: wallet
+  mail:
+    # Mailpit. It keeps every email: http://localhost:8025
+    host: localhost
+    port: 1025
 
 app:
+  notification:
+    from: Mini Wallet <no-reply@mini-wallet.local>
   jwt:
     # Local development and tests only. Never reuse this value anywhere else.
     secret: local-dev-secret-not-for-production-0123456789

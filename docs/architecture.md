@@ -56,7 +56,7 @@ flowchart TB
 | `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch | `transfer`, `payment`, `history` |
 | `reconciliation` | Đối soát hằng đêm: so số dư, giao dịch và sổ cái bằng SQL | Job |
 | `outbox` | Lưu sự kiện chung transaction với giao dịch, gửi sang RabbitMQ (ADR 0004) | `transfer`, `payment`, job |
-| `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
+| `notification` | Nhận sự kiện từ RabbitMQ, gửi email khi nhận tiền. Lấy tên và email từ `auth` lúc gửi | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
 
 Quy tắc phụ thuộc:
@@ -257,7 +257,9 @@ Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bản
 | Hết hạn lệnh nạp | Mỗi phút | `payment_orders` quá `expires_at` thành `EXPIRED`, giao dịch thành `FAILED` |
 | Đối soát | 02:00 hằng ngày (giờ Việt Nam) | So `balance` với tổng ledger mỗi ví, kiểm tra tổng từng giao dịch và tổng toàn hệ thống bằng 0, tính lại số dư ví hệ thống. Sai lệch ghi log `ERROR` kèm id (tối đa 100 dòng mỗi loại), không tự sửa số dư khách hàng |
 
-**RabbitMQ.** Mọi sự kiện gửi vào topic exchange `wallet.events`, routing key là loại sự kiện. Mỗi bên nhận tự tạo queue và bind vào loại nó cần, nên bên gửi không cần biết ai nhận. Queue `notification.money-received` nhận `TransferSucceeded` và `TopupSucceeded`; message không xử lý được chuyển sang `notification.money-received.dead`. RabbitMQ sập không ảnh hưởng API, nên `/actuator/health` không xét RabbitMQ.
+**RabbitMQ.** Mọi sự kiện gửi vào topic exchange `wallet.events`, routing key là loại sự kiện. Mỗi bên nhận tự tạo queue và bind vào loại nó cần, nên bên gửi không cần biết ai nhận. Queue `notification.money-received` nhận `TransferSucceeded` và `TopupSucceeded`; message không xử lý được chuyển sang `notification.money-received.dead`. RabbitMQ và mail server sập không ảnh hưởng API, nên `/actuator/health` không xét hai phần này.
+
+**Gửi email.** Một transaction: ghi event id vào `processed_events`, gửi email, rồi commit. Sự kiện đến lần hai không ghi được nữa nên bị bỏ qua. Gửi lỗi thì rollback, thử lại sau 2, 10 và 50 giây, rồi chuyển message sang queue `.dead`. Chỉ khi app sập đúng lúc giữa gửi email và commit thì email mới bị gửi hai lần; làm theo thứ tự ngược lại thì có thể mất email.
 
 Tắt mọi job bằng `app.jobs.enabled=false` (test dùng cách này và tự gọi job).
 

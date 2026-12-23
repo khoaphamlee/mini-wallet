@@ -1,4 +1,11 @@
 # Tests only. Spring Boot reads this file on top of src/main/resources/application.yaml.
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        # Only the notification tests receive events.
+        auto-startup: false
+
 app:
   jobs:
     # Tests call the jobs themselves.

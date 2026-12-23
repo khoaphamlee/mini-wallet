@@ -113,6 +113,7 @@ PostgreSQL. The schema changes only through Flyway migrations; Hibernate runs wi
 | `refresh_tokens` | SHA-256 hashes of refresh tokens | Unique hash |
 | `payment_orders` | Top-up orders sent to the gateway | One per top-up transaction |
 | `outbox_events` | Events waiting to be published to RabbitMQ | Partial index on `NEW` |
+| `processed_events` | Events that a consumer has already handled | Primary key `(consumer, event_id)` |
 | `audit_logs` | Security-relevant actions | Insert only |
 
 ## 7. Architecture
@@ -192,7 +193,7 @@ Errors raised by Spring itself keep their status; 400 uses `VALIDATION_ERROR`, o
 
 ## 10. Tech stack and environments
 
-Java 21, Spring Boot 4.2, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: RabbitMQ, Prometheus, Grafana, Caddy, k6.
+Java 21, Spring Boot 4.2, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, RabbitMQ 4, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: Prometheus, Grafana, Caddy, k6.
 
 | Environment | Profile | Notes |
 | --- | --- | --- |
