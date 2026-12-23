@@ -2,8 +2,13 @@
 spring:
   datasource:
     url: ${DB_URL}
+    # The user wallet_app, who may do little more than read and insert (ADR 0009).
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  flyway:
+    # The owner of the tables. Only used for the migrations when the application starts.
+    user: ${DB_OWNER_USERNAME}
+    password: ${DB_OWNER_PASSWORD}
   data:
     redis:
       host: ${REDIS_HOST}

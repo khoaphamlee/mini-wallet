@@ -26,6 +26,8 @@ import org.springframework.test.context.ActiveProfiles;
             "DB_URL=unused",
             "DB_USERNAME=unused",
             "DB_PASSWORD=unused",
+            "DB_OWNER_USERNAME=unused",
+            "DB_OWNER_PASSWORD=unused",
             "REDIS_HOST=unused",
             "RABBITMQ_HOST=unused",
             "RABBITMQ_USERNAME=unused",

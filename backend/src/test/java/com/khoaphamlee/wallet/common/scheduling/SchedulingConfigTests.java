@@ -3,6 +3,8 @@ package com.khoaphamlee.wallet.common.scheduling;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.khoaphamlee.wallet.audit.application.AuditLogCleanupJob;
+import com.khoaphamlee.wallet.audit.infra.AuditLogRepository;
 import com.khoaphamlee.wallet.outbox.application.OutboxRelay;
 import com.khoaphamlee.wallet.outbox.infra.OutboxEventRepository;
 import com.khoaphamlee.wallet.payment.application.TopupExpiryJob;
@@ -39,6 +41,7 @@ class SchedulingConfigTests {
             .withBean(TransactionService.class, () -> mock(TransactionService.class))
             .withBean(TransactionTemplate.class, () -> mock(TransactionTemplate.class))
             .withBean(ReconciliationRepository.class, () -> mock(ReconciliationRepository.class))
+            .withBean(AuditLogRepository.class, () -> mock(AuditLogRepository.class))
             .withBean(OutboxEventRepository.class, () -> mock(OutboxEventRepository.class))
             .withBean(RabbitTemplate.class, () -> mock(RabbitTemplate.class))
             .withBean(TopicExchange.class, () -> new TopicExchange("test"))
@@ -67,6 +70,16 @@ class SchedulingConfigTests {
                 ReconciliationJob.class,
                 task -> assertThat(((CronTask) task).getTrigger().nextExecution(new SimpleTriggerContext(noon)))
                         .isEqualTo("2027-01-10T19:00:00Z"));
+    }
+
+    @Test
+    void expiredAuditLogsAreDeletedAtThreeInTheMorningInVietnam() {
+        Clock noon = Clock.fixed(Instant.parse("2027-01-10T12:00:00Z"), ZoneOffset.UTC);
+
+        assertSchedule(
+                AuditLogCleanupJob.class,
+                task -> assertThat(((CronTask) task).getTrigger().nextExecution(new SimpleTriggerContext(noon)))
+                        .isEqualTo("2027-01-10T20:00:00Z"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.khoaphamlee.wallet.outbox.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.khoaphamlee.wallet.PostgresConfiguration.DatabaseOwner;
 import com.khoaphamlee.wallet.RabbitMqConfiguration;
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
 import com.khoaphamlee.wallet.notification.infra.NotificationQueueConfig;
@@ -42,6 +43,9 @@ class OutboxRelayTests {
     private static final String EVENT_TYPE = "TransferSucceeded";
 
     @Autowired
+    private DatabaseOwner databaseOwner;
+
+    @Autowired
     private OutboxRelay relay;
 
     @Autowired
@@ -67,7 +71,7 @@ class OutboxRelayTests {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM outbox_events");
+        databaseOwner.jdbc().update("DELETE FROM outbox_events");
         amqpAdmin.purgeQueue(NotificationQueueConfig.QUEUE);
     }
 

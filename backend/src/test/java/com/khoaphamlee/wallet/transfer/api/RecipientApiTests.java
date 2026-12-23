@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.khoaphamlee.wallet.PostgresConfiguration.DatabaseOwner;
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
 import com.khoaphamlee.wallet.auth.application.RegistrationService;
 import com.khoaphamlee.wallet.auth.domain.User;
@@ -34,6 +35,9 @@ import org.springframework.web.context.WebApplicationContext;
 class RecipientApiTests {
 
     private static final String LOOKUP_URL = "/api/v1/recipients/lookup";
+
+    @Autowired
+    private DatabaseOwner databaseOwner;
 
     @Autowired
     private WebApplicationContext context;
@@ -84,7 +88,7 @@ class RecipientApiTests {
         User disabledUser = register("Disabled User");
         jdbcTemplate.update("UPDATE users SET status = 'DISABLED' WHERE id = ?", disabledUser.getId());
         User noWallet = register("No Wallet");
-        jdbcTemplate.update("DELETE FROM wallets WHERE user_id = ?", noWallet.getId());
+        databaseOwner.jdbc().update("DELETE FROM wallets WHERE user_id = ?", noWallet.getId());
 
         String unknown = notFoundBody(unusedPhone());
 

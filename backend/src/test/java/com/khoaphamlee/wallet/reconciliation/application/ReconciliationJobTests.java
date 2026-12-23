@@ -4,6 +4,7 @@ import static com.khoaphamlee.wallet.auth.AuthTestData.randomEmail;
 import static com.khoaphamlee.wallet.auth.AuthTestData.randomPhone;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.khoaphamlee.wallet.PostgresConfiguration.DatabaseOwner;
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
 import com.khoaphamlee.wallet.auth.application.RegistrationService;
 import com.khoaphamlee.wallet.payment.application.PaymentCallback;
@@ -43,6 +44,9 @@ class ReconciliationJobTests {
     private static final long AMOUNT = 50_000;
 
     @Autowired
+    private DatabaseOwner databaseOwner;
+
+    @Autowired
     private ReconciliationJob job;
 
     @Autowired
@@ -68,7 +72,7 @@ class ReconciliationJobTests {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.execute("TRUNCATE transactions CASCADE");
+        databaseOwner.jdbc().execute("TRUNCATE transactions CASCADE");
         jdbcTemplate.update("UPDATE wallets SET balance = 0");
         userId = registrationService
                 .register(randomEmail(), randomPhone(), "Test User", "Password1")
@@ -121,8 +125,12 @@ class ReconciliationJobTests {
     @Test
     void missingEntryIsReportedForTheTransactionAndTheWholeLedger(CapturedOutput output) {
         UUID transactionId = topUp();
-        jdbcTemplate.update(
-                "DELETE FROM ledger_entries WHERE transaction_id = ? AND wallet_id <> ?", transactionId, walletId);
+        databaseOwner
+                .jdbc()
+                .update(
+                        "DELETE FROM ledger_entries WHERE transaction_id = ? AND wallet_id <> ?",
+                        transactionId,
+                        walletId);
 
         job.reconcile();
 

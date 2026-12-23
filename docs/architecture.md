@@ -271,6 +271,7 @@ Chỉ đếm sau khi transaction đã commit, nên số liệu không tính vi�
 | Outbox relay | Mỗi 2 giây | Lấy tối đa 100 sự kiện `NEW` bằng `FOR UPDATE SKIP LOCKED`, gửi RabbitMQ, đánh dấu `SENT` khi RabbitMQ xác nhận **và** có queue nhận. RabbitMQ sập thì sự kiện chờ, không bị tính là lỗi |
 | Hết hạn lệnh nạp | Mỗi phút | `payment_orders` quá `expires_at` thành `EXPIRED`, giao dịch thành `FAILED` |
 | Đối soát | 02:00 hằng ngày (giờ Việt Nam) | So `balance` với tổng ledger mỗi ví, kiểm tra tổng từng giao dịch và tổng toàn hệ thống bằng 0, tính lại số dư ví hệ thống. Sai lệch ghi log `ERROR` kèm id (tối đa 100 dòng mỗi loại), không tự sửa số dư khách hàng |
+| Dọn audit log | 03:00 hằng ngày (giờ Việt Nam) | Xóa dòng `audit_logs` cũ hơn 12 tháng (ADR 0009) |
 
 **RabbitMQ.** Mọi sự kiện gửi vào topic exchange `wallet.events`, routing key là loại sự kiện. Mỗi bên nhận tự tạo queue và bind vào loại nó cần, nên bên gửi không cần biết ai nhận. Queue `notification.money-received` nhận `TransferSucceeded` và `TopupSucceeded`; message không xử lý được chuyển sang `notification.money-received.dead`. RabbitMQ và mail server sập không ảnh hưởng API, nên `/actuator/health` không xét hai phần này.
 

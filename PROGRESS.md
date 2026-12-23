@@ -60,8 +60,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 - [ ] Week 11 — Deployment and monitoring (GitHub milestone "Week 11 – Deployment and monitoring"). #55 is split over #71–#74
   - [x] [#70] Docker images for backend and frontend (PR #77)
-  - [x] [#71] Metrics and JSON logs (NFR-8)
-  - [ ] [#72] Separate database users and audit log retention
+  - [x] [#71] Metrics and JSON logs (NFR-8) (PR #78)
+  - [x] [#72] Separate database users and audit log retention
   - [ ] [#73] Production Compose file with Caddy and HTTPS
   - [ ] [#74] Prometheus, Grafana and alerts
   - [ ] [#75] Deploy to a VPS with automatic rollback
@@ -93,6 +93,13 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Database users (#72, ADR 0009)**
+
+- A migration that creates a table must also `GRANT` rights to `wallet_app`, and `ApplicationDatabaseUserTests` lists which tables it may update. `DELETE` is not granted anywhere.
+- Tests connect as `wallet_app` too. Use `DatabaseOwner` (in `PostgresConfiguration`) for test data that the application could not create, such as deleted rows.
+- The local profile still uses the owner `wallet`, because the script that creates `wallet_app` only runs for a new database volume.
+- `spring.task.scheduling.pool.size` is the number of jobs. Raise it with every new job.
 
 **Metrics and logs (#71)**
 
@@ -308,7 +315,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
   - Any logged-in user can look up phone numbers one by one and see which are registered. Masked names limit what they learn, and the lookup is limited to 20 per minute per user (#45).
   - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
-  - `audit_logs` grows forever and holds IP addresses, which are personal data. Decide how long to keep them before real users exist (week 11).
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
   - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
