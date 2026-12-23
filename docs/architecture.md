@@ -53,7 +53,8 @@ flowchart TB
 | `history` | Lịch sử giao dịch của người dùng: chỉ đọc, ghép dữ liệu từ `transaction`, `ledger`, `wallet`, `auth`. Dùng lại `Recipient` và `TransactionResponse` của `transfer` | Controller |
 | `audit` | Ghi nhật ký hành động liên quan bảo mật, chung transaction với hành động | `auth`, `admin` |
 | `admin` | Admin xem, khóa, mở ví: ghép `wallet`, `auth` (chủ ví) và `audit`. Tách riêng vì `wallet` không được phụ thuộc `auth` | Controller |
-| `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch, đối soát | `transfer`, `payment`, `history`, job |
+| `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch | `transfer`, `payment`, `history` |
+| `reconciliation` | Đối soát hằng đêm: so số dư, giao dịch và sổ cái bằng SQL | Job |
 | `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
 
@@ -61,6 +62,7 @@ Quy tắc phụ thuộc:
 
 1. Module chỉ gọi module khác qua service công khai trong package `api` hoặc `application` của nó, không đụng repository hay entity của module khác.
 2. Không có phụ thuộc vòng. `wallet`, `transaction` và `ledger` không biết gì về `transfer` hay `payment`.
+   Ngoại lệ của quy tắc 1: `reconciliation` đọc thẳng các bảng `wallets`, `transactions`, `ledger_entries` bằng SQL (không dùng entity). Mỗi phép so sánh phải là **một** câu lệnh để thấy cùng một thời điểm dữ liệu. Gọi lần lượt service của từng module thì tiền chuyển ở giữa hai lần đọc sẽ gây báo động giả.
 3. Kiểm tra quy tắc 1 và 2 bằng test ArchUnit hoặc Spring Modulith (`ApplicationModules.verify()`) chạy trong CI.
 
 Cấu trúc package mỗi module:
@@ -251,7 +253,7 @@ Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bản
 | --- | --- | --- |
 | Outbox relay | Mỗi 2 giây | Lấy tối đa 100 sự kiện `NEW` bằng `FOR UPDATE SKIP LOCKED`, gửi RabbitMQ, đánh dấu `SENT` |
 | Hết hạn lệnh nạp | Mỗi phút | `payment_orders` quá `expires_at` thành `EXPIRED`, giao dịch thành `FAILED` |
-| Đối soát | 02:00 hằng ngày (giờ Việt Nam) | So `balance` với tổng ledger mỗi ví, kiểm tra tổng toàn hệ thống bằng 0, tính lại số dư ví hệ thống |
+| Đối soát | 02:00 hằng ngày (giờ Việt Nam) | So `balance` với tổng ledger mỗi ví, kiểm tra tổng từng giao dịch và tổng toàn hệ thống bằng 0, tính lại số dư ví hệ thống. Sai lệch ghi log `ERROR` kèm id (tối đa 100 dòng mỗi loại), không tự sửa số dư khách hàng |
 
 Tắt mọi job bằng `app.jobs.enabled=false` (test dùng cách này và tự gọi job).
 

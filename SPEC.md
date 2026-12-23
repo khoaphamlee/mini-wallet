@@ -160,7 +160,7 @@ Rules: a module calls another only through its public services, never its reposi
 | --- | --- | --- |
 | Outbox relay | Every 2 s | Up to 100 `NEW` events with `FOR UPDATE SKIP LOCKED`, publish with confirms, mark `SENT`; after 10 failures `FAILED` |
 | Expire top-ups | Every minute | Orders past `expires_at` → `EXPIRED`, transaction → `FAILED` |
-| Reconciliation | 02:00 Vietnam time | Each wallet balance equals the sum of its ledger; whole ledger sums to zero; recompute the system wallet |
+| Reconciliation | 02:00 Vietnam time | Each wallet balance equals the sum of its ledger; each transaction and the whole ledger sum to zero; recompute the system wallet. Differences are logged as `ERROR`, never corrected |
 
 ## 8. Errors
 

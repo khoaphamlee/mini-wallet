@@ -7,7 +7,10 @@ import java.time.ZoneId;
 /** Times are stored in UTC, but business days follow the calendar in Vietnam (BR-05). */
 public final class VietnamTime {
 
-    public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    /** The same zone as text, for annotations. */
+    public static final String ZONE_ID = "Asia/Ho_Chi_Minh";
+
+    public static final ZoneId ZONE = ZoneId.of(ZONE_ID);
 
     private VietnamTime() {}
 
