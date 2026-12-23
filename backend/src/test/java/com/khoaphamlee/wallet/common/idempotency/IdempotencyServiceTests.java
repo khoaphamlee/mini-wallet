@@ -170,8 +170,10 @@ class IdempotencyServiceTests {
     }
 
     private static void assertFailsWith(ErrorCode code, ThrowingCallable call) {
-        assertThatThrownBy(call).isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.errorCode())
-                .isEqualTo(code));
+        assertThatThrownBy(call)
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(code));
     }
 
     private record Answer(String code, long amount, Instant createdAt, String note) {}

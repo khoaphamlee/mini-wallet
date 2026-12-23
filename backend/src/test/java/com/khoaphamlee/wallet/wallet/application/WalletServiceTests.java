@@ -38,7 +38,8 @@ class WalletServiceTests {
 
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(
                         status -> walletService.changeStatus(systemWallet, WalletStatus.LOCKED)))
-                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.errorCode())
-                        .isEqualTo(ErrorCode.WALLET_NOT_FOUND));
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(ErrorCode.WALLET_NOT_FOUND));
     }
 }

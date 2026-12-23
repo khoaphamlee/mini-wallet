@@ -156,8 +156,10 @@ class PinServiceTests {
     }
 
     private static void assertFailsWith(ErrorCode expected, Runnable call) {
-        assertThatThrownBy(call::run).isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.errorCode())
-                .isEqualTo(expected));
+        assertThatThrownBy(call::run)
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(expected));
     }
 
     private UUID registerUserWithPin() {
