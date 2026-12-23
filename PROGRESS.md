@@ -120,7 +120,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - The password limit is 72 **bytes** (`@MaxUtf8Bytes`), because that is what BCrypt takes; `@Size` counts characters. Every text field that reaches PostgreSQL must refuse the NUL character, which it cannot store: `\\P{Cntrl}*` for names and notes.
 - JWT claims: `iss = mini-wallet`, `sub` = user id, `role`, `iat`, `exp`. The `role` claim becomes the authority `ROLE_<role>`. Controllers read the user id with `@AuthenticationPrincipal Jwt` → `getSubject()`.
 - Public endpoints: `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/payments/mock-gateway/callback`, `/actuator/health/**`, `/error`. `/admin/**` needs `ADMIN`. Everything else needs a token.
-- Registration: email trimmed and lowercased; phone must match `^(0|84|\+84)[35789]\d{8}$` and is stored as `+84` + 9 digits; password 8–72 characters (BCrypt limit) with a letter and a digit. Duplicate checks run first, and a race is caught through the constraint names `users_email_key` / `users_phone_key`.
+- Registration: email trimmed and lowercased; phone must match `^(0|84|\+84)[35789]\d{8}$` and is stored as `+84` + 9 digits; password 8–72 characters (BCrypt limit) with a letter and a digit. Duplicate checks run first, and a race is caught through the constraint names `users_email_key` / `users_phone_key`, compared with `ConstraintViolationException.getConstraintName()` and never with the message, which contains the email. `register` is not `@Transactional`: the password is hashed first, then `TransactionTemplate` covers only the two INSERTs (#54).
 - Login: unknown email, wrong password and disabled account all return 401 `INVALID_CREDENTIALS` with an identical body; unknown emails still run a dummy BCrypt check to equalise timing.
 - Refresh token: 32 random bytes from `SecureRandom`, Base64url; only the SHA-256 hex hash is stored. Refresh revokes the old token with a conditional `UPDATE ... WHERE revoked_at IS NULL` (only one concurrent request wins). Reusing a revoked token revokes all the user's tokens (`@Transactional(noRollbackFor = BusinessException.class)` keeps that revocation). Disabled users get `INVALID_TOKEN`. Logout needs an access token, ignores unknown or foreign tokens and always returns 204.
 
@@ -168,7 +168,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 **Wallet behaviour**
 
 - The `wallet` module is in `com.khoaphamlee.wallet.wallet`. `auth` calls `WalletService`; `wallet` never imports `auth`.
-- `RegistrationService.register` saves the user, then calls `WalletService.createFor(userId)` in the same transaction. `createFor` uses `Propagation.MANDATORY`, so it fails outside a transaction, and returns nothing, so `auth` does not touch the `Wallet` entity. The call is outside the duplicate-user `catch` block.
+- `RegistrationService.register` saves the user, then calls `WalletService.createFor(userId)` in the same `TransactionTemplate` block. `createFor` uses `Propagation.MANDATORY`, so it fails outside a transaction, and returns nothing, so `auth` does not touch the `Wallet` entity. The call is outside the duplicate-user `catch` block.
 - `GET /wallets/me` takes the user id only from the token. A locked wallet stays visible (BR-08). A user without a wallet (an admin created by hand, or a local user registered before #7) gets 404 `WALLET_NOT_FOUND`; a GET never creates a wallet. There is no backfill migration because nothing is deployed yet.
 - `Wallet.version` is mapped with `@Version` for rare updates. Balance changes use pessimistic locks instead (ADR 0003).
 
@@ -261,6 +261,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Review the first pull requests of Dependabot. Then #54, and the issues for week 10. #55 belongs to week 11.
+1. The issues for week 10. #55 belongs to week 11.
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
