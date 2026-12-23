@@ -8,6 +8,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - Rate limits: login and registration 5 per minute per IP address, transfers 10 and recipient lookups 20 per minute per user. Over a limit the API returns 429 `RATE_LIMITED` with `Retry-After`
 - Audit log in the new table `audit_logs`: logins, failed logins with the reason, and setting, changing and locking the PIN, with IP address and browser
+- `GET /admin/wallets/{id}` and `PATCH /admin/wallets/{id}/status`: an admin can see, lock and unlock a customer's wallet. Every change is in the audit log with its reason
 
 ### Fixed
 

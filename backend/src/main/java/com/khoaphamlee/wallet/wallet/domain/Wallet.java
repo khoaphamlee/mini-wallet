@@ -60,8 +60,8 @@ public class Wallet {
     private WalletStatus status;
 
     /**
-     * Optimistic locking for rare updates, such as an admin locking the wallet. Balance changes use
-     * pessimistic row locks instead (ADR 0003).
+     * A safety net against an update without a row lock. All current updates, of the balance and of the
+     * status, take a pessimistic row lock (ADR 0003).
      */
     @Version
     @Column(nullable = false)
@@ -115,6 +115,20 @@ public class Wallet {
             throw new BusinessException(ErrorCode.INSUFFICIENT_BALANCE);
         }
         balance -= amount;
+    }
+
+    /**
+     * Locks or unlocks the wallet (BR-08). Call it only while holding the row lock, so that no transfer is
+     * between its own check of the status and its commit.
+     *
+     * @return false if the wallet already had this status
+     */
+    public boolean changeStatus(WalletStatus newStatus) {
+        if (status == newStatus) {
+            return false;
+        }
+        status = newStatus;
+        return true;
     }
 
     @PrePersist

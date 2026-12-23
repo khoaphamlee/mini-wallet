@@ -118,7 +118,7 @@ PostgreSQL. The schema changes only through Flyway migrations; Hibernate runs wi
 
 A **modular monolith** (ADR 0001): one Spring Boot application, one PostgreSQL, Redis for idempotency and rate limiting, RabbitMQ for events.
 
-Modules: `auth`, `wallet`, `transaction`, `transfer`, `payment`, `ledger`, `audit`, `notification`, `common`. Inside each module:
+Modules: `auth`, `wallet`, `transaction`, `transfer`, `payment`, `ledger`, `audit`, `admin`, `notification`, `common`. Inside each module:
 
 ```
 <module>/api           controllers, request and response DTOs
@@ -187,7 +187,7 @@ Errors raised by Spring itself keep their status; 400 uses `VALIDATION_ERROR`, o
 - Rate limiting with Bucket4j on Redis (BR-14, ADR 0008). Over a limit: 429 with `Retry-After`. While Redis is down, requests are allowed.
 - The frontend keeps both tokens in memory only, never in browser storage, and refreshes them once when the API answers 401.
 - CORS only for the frontend origin. Never log passwords, PINs, tokens or the `Authorization` header.
-- Audit log (`audit_logs`, insert-only by a database trigger) for logins (success and failure), setting, changing and locking the PIN. Wallet lock and unlock follow with the admin endpoints.
+- Audit log (`audit_logs`, insert-only by a database trigger) for logins (success and failure), setting, changing and locking the PIN, and an admin locking or unlocking a wallet.
 
 ## 10. Tech stack and environments
 

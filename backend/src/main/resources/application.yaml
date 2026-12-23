@@ -7,6 +7,10 @@ spring:
     deserialization:
       # Money is a whole number of dong. By default Jackson silently reads 10000.5 as 10000.
       accept-float-as-int: false
+    datatype:
+      enum:
+        # By default Jackson reads {"status": 1} as the second constant, here LOCKED.
+        fail-on-numbers-for-enums: true
   datasource:
     hikari:
       # ADR 0003: no statement waits longer than this for a lock. The API then returns 503 SERVICE_BUSY.

@@ -2,6 +2,7 @@ package com.khoaphamlee.wallet.wallet.infra;
 
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
 import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
+import com.khoaphamlee.wallet.wallet.domain.WalletType;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,8 @@ public interface WalletRepository extends JpaRepository<Wallet, UUID> {
     Optional<Wallet> findByUserId(UUID userId);
 
     Optional<Wallet> findByCode(String code);
+
+    Optional<Wallet> findByIdAndType(UUID id, WalletType type);
 
     boolean existsByUserIdAndStatus(UUID userId, WalletStatus status);
 

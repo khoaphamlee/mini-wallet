@@ -51,7 +51,8 @@ flowchart TB
 | `payment` | Lệnh nạp tiền, gọi cổng thanh toán, xử lý callback, hết hạn lệnh treo | Controller, job |
 | `transaction` | Sở hữu bảng `transactions`: tạo giao dịch, tìm theo idempotency key, truy vấn lịch sử | `transfer`, `payment`, `history` |
 | `history` | Lịch sử giao dịch của người dùng: chỉ đọc, ghép dữ liệu từ `transaction`, `ledger`, `wallet`, `auth`. Dùng lại `Recipient` và `TransactionResponse` của `transfer` | Controller |
-| `audit` | Ghi nhật ký hành động liên quan bảo mật, chung transaction với hành động | `auth` |
+| `audit` | Ghi nhật ký hành động liên quan bảo mật, chung transaction với hành động | `auth`, `admin` |
+| `admin` | Admin xem, khóa, mở ví: ghép `wallet`, `auth` (chủ ví) và `audit`. Tách riêng vì `wallet` không được phụ thuộc `auth` | Controller |
 | `ledger` | Ghi dòng sổ cái, đọc số dư sau giao dịch, đối soát | `transfer`, `payment`, `history`, job |
 | `notification` | Nhận sự kiện từ RabbitMQ, gửi email | RabbitMQ listener |
 | `common` | Xử lý lỗi, idempotency, logging, cấu hình, tiện ích thời gian và tiền | Mọi module |
@@ -117,6 +118,7 @@ Các điểm quan trọng:
 - **Thứ tự khóa cố định.** Luôn khóa ví có id nhỏ hơn trước. A chuyển B và B chuyển A cùng lúc vẫn không deadlock (ADR 0003).
 - **Timeout khóa.** `lock_timeout = '3s'` của PostgreSQL áp dụng cho mọi connection, nên cũng có tác dụng với callback nạp tiền và kiểm tra PIN. Hết thời gian chờ, hoặc PostgreSQL phát hiện deadlock, thì trả lỗi tạm thời (503, `SERVICE_BUSY`) thay vì treo request.
 - **Trùng key cùng lúc.** Request thứ hai chờ khóa ví, rồi có thể thấy số dư không đủ vì request đầu đã chuyển hết tiền. Vì vậy khi transaction thất bại, service tìm giao dịch đã có theo key trước khi trả lỗi.
+- **Admin khóa ví trong lúc đang chuyển tiền.** Cả hai đều khóa dòng ví trước. Ai đến trước thì xong trước: lệnh chuyển đang chạy hoàn tất rồi ví mới bị khóa, lệnh đến sau thấy ví đã khóa và bị từ chối.
 - **Ví bị khóa.** `POST /transfers` trả `WALLET_LOCKED` cho cả ví gửi và ví nhận (US-08), còn tra cứu người nhận trả `RECIPIENT_NOT_FOUND`.
 - **Lỗi trong transaction.** Mọi exception làm rollback toàn bộ. Không có trạng thái nửa vời: hoặc đủ giao dịch, ledger, số dư, outbox, hoặc không có gì.
 - **Khi có lỗi.** Mọi request lỗi đều không trừ tiền, nên key trong Redis bị xóa để client gửi lại được (xem mục 5).
@@ -198,7 +200,7 @@ Phía frontend: tạo `Idempotency-Key` khi người dùng xác nhận người 
 | Token ở frontend | Chỉ giữ trong bộ nhớ của trang, không ghi `localStorage`, `sessionStorage` hay cookie, nên tải lại trang là phải đăng nhập lại. Gặp 401 thì tự refresh một lần rồi gửi lại request. Các request cùng gặp 401 dùng chung một lần refresh, vì dùng lại refresh token cũ sẽ bị coi là bị đánh cắp |
 | CORS | Chỉ cho domain của frontend |
 | Log | Không ghi mật khẩu, PIN, token, nội dung header `Authorization` |
-| Audit | Ghi `audit_logs` khi đăng nhập (thành công và thất bại), đặt PIN, đổi PIN, PIN bị khóa, kèm IP và trình duyệt. Khóa/mở ví làm cùng #47. Request bị chặn bởi rate limit không được ghi |
+| Audit | Ghi `audit_logs` khi đăng nhập (thành công và thất bại), đặt PIN, đổi PIN, PIN bị khóa, khóa/mở ví (admin nào, ví nào, lý do), kèm IP và trình duyệt. Request bị chặn bởi rate limit không được ghi |
 
 ## 7. Xử lý lỗi
 

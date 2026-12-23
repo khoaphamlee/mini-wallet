@@ -22,9 +22,9 @@ It is a portfolio project built the way a production team would build it: requir
 - Transfer between wallets by phone number, with per-transaction and daily limits
 - Transaction history with filters and pagination
 
-**Since the MVP:** rate limits per user and per IP address, shared through Redis; an insert-only audit log for logins and PIN changes.
+**Since the MVP:** rate limits per user and per IP address, shared through Redis; an insert-only audit log for logins and PIN changes; admins can lock and unlock wallets through the API.
 
-**Planned:** email notifications through RabbitMQ, nightly balance reconciliation, admin tools to lock and unlock wallets.
+**Planned:** email notifications through RabbitMQ, nightly balance reconciliation.
 
 ## Engineering highlights
 
@@ -68,6 +68,30 @@ Flyway applies the database migrations when the application starts.
 2. Log in as the first user, choose "Nạp tiền" (top up) and enter `500.000`. On the page of the mock gateway choose "Pay successfully", then go back to the first tab.
 3. Set a PIN ("Đặt mã PIN"), then choose "Chuyển tiền" (transfer) and send money to the second user's phone number.
 4. "Lịch sử giao dịch" (history) shows both transactions.
+
+### Locking a wallet as an admin
+
+There is no screen for admins yet, and no way to become one through the API. Register a user for the admin, for example `admin@example.com`, and change the role in the local database:
+
+```bash
+docker compose exec postgres psql -U wallet -d wallet -c "UPDATE users SET role = 'ADMIN' WHERE email = 'admin@example.com'"
+```
+
+Log in after that, because the role is part of the token. Copy the `accessToken` from the answer; it is valid for 15 minutes.
+
+```bash
+curl -s http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email": "admin@example.com", "password": "<password>"}'
+```
+
+Find the id of a wallet, then lock it. `ACTIVE` unlocks it again.
+
+```bash
+docker compose exec postgres psql -U wallet -d wallet -c "SELECT w.id, u.email, w.status FROM wallets w JOIN users u ON u.id = w.user_id"
+```
+
+```bash
+curl -s -X PATCH http://localhost:8080/api/v1/admin/wallets/<wallet id>/status -H 'Authorization: Bearer <access token>' -H 'Content-Type: application/json' -d '{"status": "LOCKED", "reason": "Reported as stolen"}'
+```
 
 ### Running the tests
 

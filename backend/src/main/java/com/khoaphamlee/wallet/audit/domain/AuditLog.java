@@ -40,6 +40,12 @@ public class AuditLog {
     @Column(nullable = false, length = 50)
     private AuditAction action;
 
+    @Column(name = "target_type", length = 30)
+    private String targetType;
+
+    @Column(name = "target_id", length = 64)
+    private String targetId;
+
     @Column(length = 45)
     private String ip;
 
@@ -54,10 +60,19 @@ public class AuditLog {
     private Instant createdAt;
 
     public static AuditLog of(
-            AuditAction action, UUID actorId, String ip, String userAgent, String metadata, Instant createdAt) {
+            AuditAction action,
+            UUID actorId,
+            String targetType,
+            String targetId,
+            String ip,
+            String userAgent,
+            String metadata,
+            Instant createdAt) {
         AuditLog entry = new AuditLog();
         entry.action = action;
         entry.actorId = actorId;
+        entry.targetType = targetType;
+        entry.targetId = targetId;
         entry.ip = ip;
         entry.userAgent = userAgent;
         entry.metadata = metadata;
