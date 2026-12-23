@@ -42,6 +42,21 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
+    listener:
+      simple:
+        retry:
+          # Tried again after 2, 10 and 50 seconds, then moved to the dead-letter queue.
+          enabled: true
+          max-retries: 3
+          initial-interval: 2s
+          multiplier: 5
+          max-interval: 1m
+  mail:
+    properties:
+      # JavaMail waits forever by default.
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
 
 server:
   shutdown: graceful
@@ -59,8 +74,10 @@ app:
 
 management:
   health:
+    # Without RabbitMQ or the mail server only the emails wait. The API works, so it must not look broken.
     rabbit:
-      # Without RabbitMQ only the emails wait. The API works, so it must not look broken.
+      enabled: false
+    mail:
       enabled: false
   endpoints:
     web:

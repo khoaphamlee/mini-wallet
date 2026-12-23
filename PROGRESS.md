@@ -55,9 +55,9 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 - [ ] Week 10 — Events and reconciliation (GitHub milestone "Week 10 – Events and reconciliation")
   - [x] [#59] Expire unpaid top-ups after 15 minutes (BR-09) (PR #65)
   - [x] [#60] Nightly balance reconciliation (US-12) (PR #66)
-  - [x] [#61] Outbox: save events with the money
-  - [x] [#62] Outbox relay: publish events to RabbitMQ
-  - [ ] [#63] Email when money is received
+  - [x] [#61] Outbox: save events with the money (PR #67)
+  - [x] [#62] Outbox relay: publish events to RabbitMQ (PR #68)
+  - [x] [#63] Email when money is received
 
 ### Not started
 
@@ -227,7 +227,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Spring Boot 4.2: the starter for RabbitMQ is `spring-boot-starter-rabbitmq`. `spring-boot-starter-amqp` no longer brings `RabbitTemplate`.
 - RabbitMQ refuses to change the arguments of an existing queue. A change in `NotificationQueueConfig` needs a new queue name, or deleting the queue.
 - RabbitMQ is left out of `/actuator/health`, because the API works without it. Nobody is told yet when events pile up: add a metric for `NEW` and `FAILED` events in week 11.
-- Only tests that import `RabbitMqConfiguration` start RabbitMQ.
+- `NotificationService` saves the event in `processed_events`, sends the email, then commits. The database connection is held while the mail server answers (at most 5 s per step), by one listener thread only.
+- The email contains the recipient's own name, the masked name of the sender, and the note as plain text. Errors of the mail server are logged without their cause, because they repeat the address.
+- A message is tried again after 2, 10 and 50 seconds, which blocks the messages behind it. A mail server that is down for longer sends messages to `notification.money-received.dead`. To send one again, set its outbox event back to `NEW`: it was not saved as processed.
+- Which mail service to use in production is still open (week 11): `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`. The mail server must support STARTTLS.
+- Only tests that import `RabbitMqConfiguration` start RabbitMQ. Listeners are off in tests; `NotificationTests` turns them on and reads the emails from Mailpit.
 
 **Transaction history behaviour**
 
@@ -274,7 +278,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 351 backend tests passed with #49, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 397 backend tests passed with #63, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token. This also applies to the role: an admin who loses it keeps admin access until the token expires.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).
@@ -290,6 +294,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. The next open issue of week 10. #55 belongs to week 11.
+1. Week 11: create the issues for deployment and monitoring (#55 lists the security part).
 2. Housekeeping when convenient: add `.gitattributes`.
 3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

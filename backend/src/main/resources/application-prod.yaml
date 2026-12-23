@@ -14,6 +14,15 @@ spring:
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME}
     password: ${RABBITMQ_PASSWORD}
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      "[mail.smtp.auth]": true
+      # Refuse to send the password and the emails without encryption.
+      "[mail.smtp.starttls.required]": true
 
 server:
   # Take the client IP for the rate limits from X-Forwarded-For, but only if the request comes from a
@@ -22,6 +31,8 @@ server:
   forward-headers-strategy: native
 
 app:
+  notification:
+    from: ${MAIL_FROM}
   jwt:
     secret: ${JWT_SECRET}
   cors:

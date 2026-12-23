@@ -6,7 +6,7 @@ An e-wallet, with a Spring Boot API and a React web app, that keeps every balanc
 
 It is a portfolio project built the way a production team would build it: requirements and design documents first, architecture decision records, migrations, automated tests and CI on every pull request.
 
-> **Status:** the MVP ([`v0.1.0`](CHANGELOG.md)) is complete and runs locally. Next: security hardening, events and reconciliation, then deployment.
+> **Status:** the MVP ([`v0.1.0`](CHANGELOG.md)) is complete and runs locally. Security hardening, events and reconciliation are done since then. Next: deployment and monitoring.
 
 | Home | Transfer | History |
 | --- | --- | --- |
@@ -22,9 +22,7 @@ It is a portfolio project built the way a production team would build it: requir
 - Transfer between wallets by phone number, with per-transaction and daily limits
 - Transaction history with filters and pagination
 
-**Since the MVP:** rate limits per user and per IP address, shared through Redis; an insert-only audit log for logins and PIN changes; admins can lock and unlock wallets through the API.
-
-**Planned:** email notifications through RabbitMQ.
+**Since the MVP:** rate limits per user and per IP address, shared through Redis; an insert-only audit log for logins and PIN changes; admins can lock and unlock wallets through the API; an email to everyone who receives money, sent through RabbitMQ; unpaid top-ups expire; a nightly reconciliation compares every balance with the ledger.
 
 ## Engineering highlights
 
@@ -47,7 +45,7 @@ Frontend: React 19 · TypeScript · Vite · React Router · Vitest
 Prerequisites: JDK 21, Docker and Node.js 26.
 
 ```bash
-# 1. Start PostgreSQL, Redis and RabbitMQ
+# 1. Start PostgreSQL, Redis, RabbitMQ and Mailpit (emails: http://localhost:8025)
 docker compose up -d
 
 # 2. Run the backend with the default `local` profile
@@ -105,7 +103,7 @@ npm test
 npm run build
 ```
 
-Integration tests start their own PostgreSQL, Redis and RabbitMQ containers through Testcontainers, so Docker must be running. `verify` also checks code formatting; run `./mvnw spotless:apply` to fix it.
+Integration tests start their own PostgreSQL, Redis, RabbitMQ and Mailpit containers through Testcontainers, so Docker must be running. `verify` also checks code formatting; run `./mvnw spotless:apply` to fix it.
 
 ## Project structure
 
@@ -115,7 +113,7 @@ mini-wallet/
 ├── frontend/             React application
 ├── docs/                 Requirements, design documents and ADRs
 ├── CHANGELOG.md          What changed in each release
-├── docker-compose.yml    PostgreSQL, Redis and RabbitMQ for local development
+├── docker-compose.yml    PostgreSQL, Redis, RabbitMQ and Mailpit for local development
 └── .github/              CI workflow and pull request template
 ```
 

@@ -148,6 +148,16 @@ Bất biến: với mỗi giao dịch `SUCCESS`, tổng `amount` các dòng củ
 | created_at | TIMESTAMPTZ | NOT NULL | |
 | sent_at | TIMESTAMPTZ | NULL | |
 
+### processed_events
+
+Sự kiện mà mỗi bên nhận đã xử lý. RabbitMQ có thể giao một sự kiện nhiều lần, khóa chính giúp mỗi bên nhận chỉ xử lý một lần (ADR 0004).
+
+| Cột | Kiểu | Ràng buộc | Ghi chú |
+| --- | --- | --- | --- |
+| consumer | VARCHAR(50) | PK | Tên bên nhận, ví dụ `money-received-email` |
+| event_id | UUID | PK | `outbox_events.id`. Không có khóa ngoại, vì sự kiện cũ sẽ được dọn |
+| processed_at | TIMESTAMPTZ | NOT NULL | |
+
 ### audit_logs
 
 | Cột | Kiểu | Ràng buộc | Ghi chú |
@@ -289,6 +299,12 @@ Table outbox_events {
   attempts smallint [not null, default: 0]
   created_at timestamptz [not null]
   sent_at timestamptz
+}
+
+Table processed_events {
+  consumer varchar(50) [pk]
+  event_id uuid [pk]
+  processed_at timestamptz [not null]
 }
 
 Table audit_logs {
