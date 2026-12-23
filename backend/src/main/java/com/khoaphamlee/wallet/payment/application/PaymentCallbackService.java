@@ -31,6 +31,7 @@ public class PaymentCallbackService {
     private final WalletService walletService;
     private final LedgerService ledgerService;
     private final OutboxService outboxService;
+    private final TopupMetrics metrics;
     private final Clock clock;
 
     public PaymentCallbackService(
@@ -39,12 +40,14 @@ public class PaymentCallbackService {
             WalletService walletService,
             LedgerService ledgerService,
             OutboxService outboxService,
+            TopupMetrics metrics,
             Clock clock) {
         this.orders = orders;
         this.transactionService = transactionService;
         this.walletService = walletService;
         this.ledgerService = ledgerService;
         this.outboxService = outboxService;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -94,6 +97,7 @@ public class PaymentCallbackService {
         } else if (callback.result() == PaymentResult.FAILED) {
             order.markFailed(callback.providerRef(), callback.rawJson());
             transactionService.markFailed(order.getTransactionId(), FailureReason.PAYMENT_FAILED);
+            metrics.failed(FailureReason.PAYMENT_FAILED);
             log.info("Payment failed for order {}", order.getId());
         } else {
             complete(order, callback);
@@ -103,6 +107,7 @@ public class PaymentCallbackService {
     private void expire(PaymentOrder order, PaymentCallback callback) {
         order.markExpired(callback.providerRef(), callback.rawJson());
         transactionService.markFailed(order.getTransactionId(), FailureReason.PAYMENT_EXPIRED);
+        metrics.failed(FailureReason.PAYMENT_EXPIRED);
         if (callback.result() == PaymentResult.SUCCESS) {
             warnPaidTooLate(order);
         }
@@ -120,6 +125,7 @@ public class PaymentCallbackService {
         OptionalLong balanceAfter = walletService.creditIfActive(transaction.toWalletId(), order.getAmount());
         if (balanceAfter.isEmpty()) {
             transactionService.markFailed(transaction.id(), FailureReason.WALLET_LOCKED);
+            metrics.failed(FailureReason.WALLET_LOCKED);
             log.warn("Order {} was paid but its wallet is locked: refund it manually", order.getId());
             return;
         }
@@ -139,6 +145,7 @@ public class PaymentCallbackService {
                         walletService.getOwnerId(transaction.toWalletId()),
                         order.getAmount(),
                         clock.instant()));
+        metrics.succeeded();
         log.info("Top-up succeeded for order {}", order.getId());
     }
 }

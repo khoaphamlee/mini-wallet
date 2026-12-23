@@ -4,6 +4,8 @@ package com.khoaphamlee.wallet.audit.domain;
 public enum AuditAction {
     LOGIN_SUCCESS,
     LOGIN_FAILED,
+    /** A refresh token came back after it was used. It may be stolen, so all sessions of the user ended. */
+    REFRESH_TOKEN_REUSED,
     /** The first PIN of a user. */
     PIN_SET,
     PIN_CHANGED,

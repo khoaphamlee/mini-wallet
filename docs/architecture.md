@@ -244,10 +244,25 @@ Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bản
 
 ## 8. Logging và quan sát
 
-- Log JSON (structured logging của Spring Boot), mỗi dòng có `traceId`, `spanId`, `userId` nếu đã đăng nhập.
+- Trên môi trường `prod`, log là JSON (structured logging của Spring Boot), mỗi dòng có `traceId`, và `userId` nếu đã đăng nhập. Máy local vẫn dùng log chữ cho dễ đọc. Đổi định dạng bằng biến `LOG_FORMAT`.
 - Header `X-Trace-Id` trả về trong mọi response để tra log khi người dùng báo lỗi.
-- Metrics qua Micrometer, xuất `/actuator/prometheus` (chỉ mở trong mạng nội bộ).
-- Metrics nghiệp vụ tự định nghĩa: `wallet_transfers_total{result}`, `wallet_topups_total{result}`, `wallet_transfer_amount_sum`, `wallet_reconciliation_mismatches`.
+- Metrics qua Micrometer, xuất `/actuator/prometheus`. Trên `prod`, Actuator chạy ở cổng riêng 8081; cổng này không mở ra ngoài và Caddy không biết nó.
+- Không gắn id, email, số điện thoại vào label của metrics: mỗi giá trị mới là một chuỗi dữ liệu mới, và metrics không phải chỗ để lưu dữ liệu cá nhân.
+
+| Metric nghiệp vụ | Ý nghĩa |
+| --- | --- |
+| `wallet_transfers_total{result}` | Giao dịch chuyển tiền: `SUCCESS`, mã lỗi, hoặc `ERROR` cho lỗi không lường trước. Request lặp lại không được đếm lần nữa |
+| `wallet_transfer_amount_sum` | Tổng tiền đã chuyển thành công (VND) |
+| `wallet_topups_total{result}` | Lệnh nạp đã kết thúc: `SUCCESS` hoặc lý do lỗi |
+| `wallet_audit_events_total{action}` | Số dòng audit log theo hành động, ví dụ `LOGIN_FAILED`, `PIN_LOCKED`, `REFRESH_TOKEN_REUSED` |
+| `wallet_outbox_events{status}` | Sự kiện đang chờ (`NEW`) và đã bỏ cuộc (`FAILED`) |
+| `wallet_outbox_oldest_waiting_seconds` | Sự kiện cũ nhất đã chờ bao lâu. Bình thường chỉ vài giây |
+| `wallet_emails_total{result}` | Số lần gửi email: `SENT`, `FAILED` |
+| `wallet_reconciliation_mismatches` | Số sai lệch của lần đối soát gần nhất. Sau khi khởi động lại là 0 cho tới lần chạy kế tiếp |
+
+Chỉ đếm sau khi transaction đã commit, nên số liệu không tính việc đã rollback.
+
+**Health check.** Deploy dùng `/actuator/health/readiness`: báo lỗi khi mất PostgreSQL, vì lúc đó không làm được gì. Không xét Redis, vì chuyển tiền vẫn chạy khi Redis sập (ADR 0007).
 
 ## 9. Job nền
 

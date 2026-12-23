@@ -2,6 +2,7 @@ package com.khoaphamlee.wallet.common.ratelimit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.khoaphamlee.wallet.ProductionTest;
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -13,7 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
 
 /**
  * Which IP address the login limit is counted for. Needs a real Tomcat, because Tomcat reads
@@ -21,30 +21,8 @@ import org.springframework.test.context.ActiveProfiles;
  */
 class ClientIpTests {
 
-    /** With application-prod.yaml, as on the demo server. The database and Redis settings are replaced by the containers. */
     @Nested
-    @SpringBootTest(
-            webEnvironment = WebEnvironment.RANDOM_PORT,
-            properties = {
-                "app.rate-limit.enabled=true",
-                "DB_URL=unused",
-                "DB_USERNAME=unused",
-                "DB_PASSWORD=unused",
-                "REDIS_HOST=unused",
-                "RABBITMQ_HOST=unused",
-                "RABBITMQ_USERNAME=unused",
-                "RABBITMQ_PASSWORD=unused",
-                "MAIL_HOST=unused",
-                "MAIL_USERNAME=unused",
-                "MAIL_PASSWORD=unused",
-                "MAIL_FROM=unused",
-                "JWT_SECRET=test-secret-that-is-only-used-in-this-test",
-                "CORS_ALLOWED_ORIGINS=https://wallet.example.com",
-                "MOCK_GATEWAY_BASE_URL=https://wallet.example.com",
-                "MOCK_GATEWAY_SECRET=test-secret-that-is-only-used-in-this-test"
-            })
-    @ActiveProfiles({"prod", "demo"})
-    @Import(TestcontainersConfiguration.class)
+    @ProductionTest
     class Production {
 
         @LocalServerPort

@@ -4,7 +4,10 @@ import com.khoaphamlee.wallet.common.time.VietnamTime;
 import com.khoaphamlee.wallet.reconciliation.infra.ReconciliationRepository;
 import com.khoaphamlee.wallet.reconciliation.infra.ReconciliationRepository.TransactionDifference;
 import com.khoaphamlee.wallet.reconciliation.infra.ReconciliationRepository.WalletDifference;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,8 +26,14 @@ public class ReconciliationJob {
 
     private final ReconciliationRepository repository;
 
-    public ReconciliationJob(ReconciliationRepository repository) {
+    /** Differences found by the last run. 0 after a restart, until the next run. */
+    private final AtomicInteger differences = new AtomicInteger();
+
+    public ReconciliationJob(ReconciliationRepository repository, MeterRegistry meterRegistry) {
         this.repository = repository;
+        Gauge.builder("wallet.reconciliation.mismatches", differences, AtomicInteger::get)
+                .description("Differences between balances and ledger found by the last reconciliation")
+                .register(meterRegistry);
     }
 
     @Scheduled(cron = "0 0 2 * * *", zone = VietnamTime.ZONE_ID)
@@ -53,6 +62,7 @@ public class ReconciliationJob {
             log.error("Reconciliation: the whole ledger sums to {} instead of 0", ledgerSum);
         }
 
+        differences.set(wallets.size() + transactions.size() + (ledgerSum == 0 ? 0 : 1));
         repository.updateSystemWallets();
 
         if (wallets.isEmpty() && transactions.isEmpty() && ledgerSum == 0) {

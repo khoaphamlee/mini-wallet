@@ -11,6 +11,7 @@ import com.khoaphamlee.wallet.payment.application.PaymentCallbackService;
 import com.khoaphamlee.wallet.payment.application.TopupResult;
 import com.khoaphamlee.wallet.payment.application.TopupService;
 import com.khoaphamlee.wallet.payment.domain.PaymentResult;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,6 +60,9 @@ class ReconciliationJobTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     private UUID userId;
     private UUID walletId;
 
@@ -96,6 +100,11 @@ class ReconciliationJobTests {
                         line.contains("wallet " + walletId + " has balance 50001, but its ledger sums to 50000"))
                 .anyMatch(line -> line.contains("differences in 1 wallets and 0 transactions"));
         assertThat(balance(walletId)).isEqualTo(AMOUNT + 1);
+        assertThat(mismatches()).isEqualTo(1);
+
+        jdbcTemplate.update("UPDATE wallets SET balance = balance - 1 WHERE id = ?", walletId);
+        job.reconcile();
+        assertThat(mismatches()).isZero();
     }
 
     /** A wallet without entries is not skipped. */
@@ -225,5 +234,9 @@ class ReconciliationJobTests {
 
     private long systemBalance() {
         return jdbcTemplate.queryForObject("SELECT balance FROM wallets WHERE code = 'SYSTEM_TOPUP'", Long.class);
+    }
+
+    private double mismatches() {
+        return meterRegistry.get("wallet.reconciliation.mismatches").gauge().value();
     }
 }

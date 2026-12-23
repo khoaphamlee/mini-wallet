@@ -4,6 +4,8 @@ import com.khoaphamlee.wallet.auth.application.UserService;
 import com.khoaphamlee.wallet.notification.infra.ProcessedEventRepository;
 import com.khoaphamlee.wallet.payment.application.TopupSucceeded;
 import com.khoaphamlee.wallet.transfer.application.TransferSucceeded;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -29,6 +31,8 @@ public class NotificationService {
     private final NotificationProperties properties;
     private final JsonMapper jsonMapper;
     private final Clock clock;
+    private final Counter sentEmails;
+    private final Counter failedEmails;
 
     public NotificationService(
             ProcessedEventRepository processedEvents,
@@ -36,13 +40,16 @@ public class NotificationService {
             MailSender mailSender,
             NotificationProperties properties,
             JsonMapper jsonMapper,
-            Clock clock) {
+            Clock clock,
+            MeterRegistry meterRegistry) {
         this.processedEvents = processedEvents;
         this.userService = userService;
         this.mailSender = mailSender;
         this.properties = properties;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
+        this.sentEmails = counter(meterRegistry, "SENT");
+        this.failedEmails = counter(meterRegistry, "FAILED");
     }
 
     /**
@@ -88,10 +95,20 @@ public class NotificationService {
         message.setText(email.text());
         try {
             mailSender.send(message);
+            sentEmails.increment();
         } catch (MailException ex) {
+            failedEmails.increment();
             // Without the cause: mail servers repeat the address in their error, and this is logged.
             throw new IllegalStateException("Could not send the email for event " + eventId + ": "
                     + ex.getClass().getSimpleName());
         }
+    }
+
+    /** Counts attempts: an email that only arrives after two errors is FAILED twice and SENT once. */
+    private static Counter counter(MeterRegistry registry, String result) {
+        return Counter.builder("wallet.emails")
+                .description("Attempts to send an email by result")
+                .tag("result", result)
+                .register(registry);
     }
 }

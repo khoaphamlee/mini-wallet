@@ -59,8 +59,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 ### In progress
 
 - [ ] Week 11 — Deployment and monitoring (GitHub milestone "Week 11 – Deployment and monitoring"). #55 is split over #71–#74
-  - [x] [#70] Docker images for backend and frontend
-  - [ ] [#71] Metrics and JSON logs (NFR-8)
+  - [x] [#70] Docker images for backend and frontend (PR #77)
+  - [x] [#71] Metrics and JSON logs (NFR-8)
   - [ ] [#72] Separate database users and audit log retention
   - [ ] [#73] Production Compose file with Caddy and HTTPS
   - [ ] [#74] Prometheus, Grafana and alerts
@@ -93,6 +93,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
 - Inject `Clock` instead of calling `Instant.now()` in services, so tests can control time.
 - Errors: throw `BusinessException(ErrorCode.X)`; never build error JSON by hand. Security 401/403 go through `SecurityProblemHandler` to `GlobalExceptionHandler` and include `WWW-Authenticate: Bearer` on 401.
+
+**Metrics and logs (#71)**
+
+- The list of metrics is in `docs/architecture.md` §8. `PrometheusEndpointTests` checks the names, because dashboards and alerts use them.
+- Create a counter at startup and not at the first event. Prometheus does not see the first increase of a counter that did not exist before, so the first alert would be missed.
+- Count with `AfterCommit.run` inside a transaction. Never use an id, email or phone number as a tag.
+- Write the status in the SQL of the outbox metrics, not as a parameter: with a parameter PostgreSQL cannot use a partial index in a generic plan.
+- `@ProductionTest` starts a real Tomcat with `application-prod.yaml`. It switches JSON logs off, because the log format belongs to the whole JVM. A new `${VARIABLE}` in that file must be added there.
+- The deployment uses `/actuator/health/readiness` (PostgreSQL only), because `/actuator/health` is 503 while Redis is down.
 
 **Docker images (#70)**
 
@@ -185,7 +194,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Redis down or not answering: the request runs, a WARN is logged, and there is no 409. `spring.data.redis.timeout` is 1 s, because the default is 60 s.
 - Only the owner of a claim may complete or delete it (Lua scripts), in case a request takes longer than 60 s.
 - A repeated top-up now returns the original response (`PENDING`), not the current status. The HTTP status is not stored, because both endpoints always answer 201.
-- For week 11: `/actuator/health` returns 503 while Redis is down, although transfers still work.
+- `/actuator/health` returns 503 while Redis is down, although transfers still work. `/actuator/health/readiness` stays 200.
 
 **Wallet behaviour**
 
@@ -241,7 +250,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - To publish a `FAILED` event again, set its `status` to `NEW` and `attempts` to 0.
 - Spring Boot 4.2: the starter for RabbitMQ is `spring-boot-starter-rabbitmq`. `spring-boot-starter-amqp` no longer brings `RabbitTemplate`.
 - RabbitMQ refuses to change the arguments of an existing queue. A change in `NotificationQueueConfig` needs a new queue name, or deleting the queue.
-- RabbitMQ is left out of `/actuator/health`, because the API works without it. Nobody is told yet when events pile up: add a metric for `NEW` and `FAILED` events in week 11.
+- RabbitMQ is left out of `/actuator/health`, because the API works without it. `wallet_outbox_oldest_waiting_seconds` shows when events pile up.
 - `NotificationService` saves the event in `processed_events`, sends the email, then commits. The database connection is held while the mail server answers (at most 5 s per step), by one listener thread only.
 - The email contains the recipient's own name, the masked name of the sender, and the note as plain text. Errors of the mail server are logged without their cause, because they repeat the address.
 - A message is tried again after 2, 10 and 50 seconds, which blocks the messages behind it. A mail server that is down for longer sends messages to `notification.money-received.dead`. To send one again, set its outbox event back to `NEW`: it was not saved as processed.
@@ -293,7 +302,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 397 backend tests passed with #63, and all 62 frontend tests with #20.
+- **Failing tests:** none known. All 410 backend tests passed with #71, and all 62 frontend tests with #20.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token. This also applies to the role: an admin who loses it keeps admin access until the token expires.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; limited to 5 requests per minute per IP (#45).

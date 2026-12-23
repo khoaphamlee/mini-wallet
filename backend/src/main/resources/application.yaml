@@ -79,10 +79,22 @@ management:
       enabled: false
     mail:
       enabled: false
+  endpoint:
+    health:
+      group:
+        # The deployment asks for this. Without PostgreSQL nothing works. Redis is left out, because
+        # transfers also work without it (ADR 0007).
+        readiness:
+          include: readinessState,db
   endpoints:
     web:
       exposure:
         include: health,info
+  metrics:
+    distribution:
+      slo:
+        # Prometheus counts the requests faster than each of these. Includes the limits of NFR-3 and NFR-4.
+        "[http.server.requests]": 50ms,100ms,200ms,300ms,500ms,1s,3s
 
 logging:
   level:

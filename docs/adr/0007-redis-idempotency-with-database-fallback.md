@@ -33,4 +33,4 @@ PostgreSQL already stops duplicates with `UNIQUE (created_by, idempotency_key)`,
 - If Redis fails after a claim was saved, or the application dies while processing, repeats of that request get 409 for up to 60 seconds. This is safe, and the client can try again later.
 - A repeated top-up returns the original response, with status `PENDING`, even if it has been paid since then.
 - Every new endpoint that uses `IdempotencyService` needs its own protection in the database.
-- `/actuator/health` returns 503 while Redis is down, although transfers still work. Decide in week 11 whether the deployment should use this endpoint to stop traffic.
+- `/actuator/health` returns 503 while Redis is down, although transfers still work. So the deployment asks `/actuator/health/readiness` instead, which only looks at PostgreSQL (#71).

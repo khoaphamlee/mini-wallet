@@ -4,6 +4,7 @@ import static com.khoaphamlee.wallet.auth.AuthTestData.randomEmail;
 import static com.khoaphamlee.wallet.auth.AuthTestData.randomPhone;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -83,6 +84,17 @@ class TransferWithoutRedisTests {
         assertThat(second).isEqualTo(first);
         assertThat(balance(sender)).isEqualTo(50_000);
         assertThat(balance(recipient)).isEqualTo(50_000);
+    }
+
+    /** So a deployment that asks for the readiness keeps the application running (ADR 0007). */
+    @Test
+    void applicationIsStillReady() throws Exception {
+        mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
+
+        mockMvc.perform(get("/actuator/health")).andExpect(status().isServiceUnavailable());
+        mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
     }
 
     private ResultActions transfer(User from, User to, UUID key, long amount) throws Exception {
