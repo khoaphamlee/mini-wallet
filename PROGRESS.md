@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-01, with #10. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #11. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–5 of the 12-week plan are done, ahead of schedule. Week 6 (transfers) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–5 of the 12-week plan are done. Week 6 (transfers) is in progress: #11 is done, #12 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -26,15 +26,18 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#7] Create wallet on registration, `GET /wallets/me` (US-01, US-05) (PR #28)
   - [x] [#8] Ledger service: double-entry entries (NFR-7) (PR #29)
   - [x] [#9] Top-up: create payment order with mock gateway, migration `V2` adds `payment_orders` (US-06) (PR #31)
-  - [x] [#10] Top-up: HMAC-signed callback credits the wallet (US-06)
+  - [x] [#10] Top-up: HMAC-signed callback credits the wallet (US-06) (PR #32)
 
-### Not started
+### In progress
 
 - [ ] Week 6 — Transfer
-  - [ ] [#11] Set and change transaction PIN (US-04), including `GET /users/me`
+  - [x] [#11] Set and change transaction PIN (US-04), including `GET /users/me`
   - [ ] [#12] Recipient lookup by phone (US-07)
   - [ ] [#13] Transfer with ordered pessimistic locks (US-08)
   - [ ] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
+
+### Not started
+
 - [ ] Week 7 — Idempotency and frontend
   - [ ] [#15] Idempotency-Key with Redis (US-09)
   - [ ] [#16] Concurrency test: 100 parallel transfers (NFR-1)
@@ -65,7 +68,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 **Code conventions**
 
 - No `Service` interface plus `ServiceImpl`. Add an interface only when there are two or more implementations (for example `PaymentGateway`: the mock now, a real gateway later) or a module boundary needs one.
-- Entities: Lombok `@Getter` and `@NoArgsConstructor(access = PROTECTED)`; no `@Data`, no setters; state changes through methods with a business meaning (`User.register`, later `changePin`). IDs use `GenerationType.UUID`. `created_at`/`updated_at` set in `@PrePersist`/`@PreUpdate`.
+- Entities: Lombok `@Getter` and `@NoArgsConstructor(access = PROTECTED)`; no `@Data`, no setters; state changes through methods with a business meaning (`User.register`, `User.changePin`). IDs use `GenerationType.UUID`. `created_at`/`updated_at` set in `@PrePersist`/`@PreUpdate`.
 - `CHAR(n)` columns need `@JdbcTypeCode(SqlTypes.CHAR)` or schema validation fails. `SMALLINT` maps to `short`.
 - Reference other aggregates by id (`RefreshToken.userId`), not `@ManyToOne`, unless navigation is really needed.
 - DTOs are records. Records holding secrets (passwords, tokens, PINs) override `toString` to mask them.
@@ -79,6 +82,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Registration: email trimmed and lowercased; phone must match `^(0|84|\+84)[35789]\d{8}$` and is stored as `+84` + 9 digits; password 8–72 characters (BCrypt limit) with a letter and a digit. Duplicate checks run first, and a race is caught through the constraint names `users_email_key` / `users_phone_key`.
 - Login: unknown email, wrong password and disabled account all return 401 `INVALID_CREDENTIALS` with an identical body; unknown emails still run a dummy BCrypt check to equalise timing.
 - Refresh token: 32 random bytes from `SecureRandom`, Base64url; only the SHA-256 hex hash is stored. Refresh revokes the old token with a conditional `UPDATE ... WHERE revoked_at IS NULL` (only one concurrent request wins). Reusing a revoked token revokes all the user's tokens (`@Transactional(noRollbackFor = BusinessException.class)` keeps that revocation). Disabled users get `INVALID_TOKEN`. Logout needs an access token, ignores unknown or foreign tokens and always returns 204.
+
+**PIN behaviour**
+
+- `UserController` (in `auth.api`) serves `GET /users/me` and `PUT /users/me/pin`. If the token's user does not exist, both return 401 `INVALID_TOKEN`. No migration was needed: `V1` already has the PIN columns.
+- `PinService.change` and `PinService.verify` share one counter of wrong PINs. The fifth wrong PIN in a row already returns `PIN_LOCKED`. While locked, the PIN is not compared, so even the correct one is refused, and new requests do not extend the lock. After the lock ends, the user gets five new attempts.
+- If a PIN exists and `currentPin` is missing, the answer is 400 `VALIDATION_ERROR` and it is not counted. If there is no PIN, `currentPin` is ignored.
+- The user row is locked (`findByIdForUpdate`) before the PIN is compared. Otherwise parallel requests would all read the same counter and get more than five guesses. `User` has no `@Version`, so any new code that updates a user must also use this lock, or it could overwrite the counter.
+- `noRollbackFor = BusinessException.class` keeps the counter when a wrong PIN throws. `verify` also uses `REQUIRES_NEW`, so the counter survives a rollback in the caller.
+- **For #13:** call `PinService.verify(userId, pin)` before opening the transfer transaction. Nested, it would hold two database connections.
 
 **Wallet behaviour**
 
@@ -128,10 +140,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 118 tests passed locally with #10.
+- **Failing tests:** none known. All 146 tests passed locally with #11.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
+  - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
   - `README.md` "Status" line is outdated (still says project setup in progress).
@@ -139,13 +152,12 @@ These are settled and already in the code, but not written in `docs/` (or only p
   - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
   - CI still runs `chmod +x mvnw`; harmless, remove once `mvnw` is committed with the executable bit.
   - Check that the GitHub Projects board is public.
-  - `GET /users/me` (in `openapi.yaml`) is not implemented yet; planned with #11.
 - **Environment notes:** two machines are used. Windows (`D:\Project\mini-wallet`): use `cmd` (`mvnw verify`) or PowerShell (`.\mvnw verify`). Mac (`~/mini-wallet`): `./mvnw verify`; its remote is `https://khoaphamlee@github.com/khoaphamlee/mini-wallet.git` with a personal fine-grained token, because the Keychain also holds a work GitHub account. Docker must be running for tests (OrbStack on the Mac).
 
 ## Next steps
 
-1. After the #10 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transaction-pin`.
-2. Implement **#11**: set and change the transaction PIN, including `GET /users/me`. Read the acceptance criteria in the GitHub issue first.
-3. Then #12 (recipient lookup) and #13 (transfers, which reuse the wallet row lock from #10).
+1. After the #11 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/recipient-lookup`.
+2. Implement **#12**: recipient lookup by phone number (US-07). Read the acceptance criteria in the GitHub issue first.
+3. Then #13 (transfers), which uses `PinService.verify` from #11 and the wallet row lock from #10.
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
