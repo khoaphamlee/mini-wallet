@@ -63,6 +63,15 @@ public class WalletService {
         return wallet.getId();
     }
 
+    /**
+     * Whether the user has a wallet that can receive money. It takes no lock, so the answer can be
+     * outdated by the time money moves.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasActiveWallet(UUID userId) {
+        return wallets.existsByUserIdAndStatus(userId, WalletStatus.ACTIVE);
+    }
+
     /** The system wallet that funds top-ups. Only its id is needed: its row is never locked (ADR 0005). */
     @Transactional(readOnly = true)
     public UUID getSystemTopupWalletId() {

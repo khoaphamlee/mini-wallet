@@ -45,9 +45,9 @@ flowchart TB
 
 | Module | Trách nhiệm | Được gọi bởi |
 | --- | --- | --- |
-| `auth` | Đăng ký, đăng nhập, JWT, refresh token, mã PIN | Controller, `transfer` (kiểm tra PIN) |
+| `auth` | Đăng ký, đăng nhập, JWT, refresh token, mã PIN | Controller, `transfer` (kiểm tra PIN, tìm người nhận) |
 | `wallet` | Tạo ví, đọc số dư, khóa/mở ví, khóa dòng ví khi chuyển tiền | `auth` (tạo ví khi đăng ký), `transfer`, `payment` |
-| `transfer` | Chuyển tiền: kiểm tra nghiệp vụ, hạn mức, điều phối transaction | Controller |
+| `transfer` | Tra cứu người nhận. Chuyển tiền: kiểm tra nghiệp vụ, hạn mức, điều phối transaction | Controller |
 | `payment` | Lệnh nạp tiền, gọi cổng thanh toán, xử lý callback, hết hạn lệnh treo | Controller, job |
 | `transaction` | Sở hữu bảng `transactions`: tạo giao dịch, tìm theo idempotency key | `transfer`, `payment` |
 | `ledger` | Ghi dòng sổ cái, đối soát | `transfer`, `payment`, job |

@@ -1,6 +1,7 @@
 package com.khoaphamlee.wallet.auth.infra;
 
 import com.khoaphamlee.wallet.auth.domain.User;
+import com.khoaphamlee.wallet.auth.domain.UserStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByPhone(String phone);
 
     Optional<User> findByEmail(String email);
+
+    Optional<User> findByPhoneAndStatus(String phone, UserStatus status);
 
     /** Locks the user row until the transaction ends, so PIN checks for one user run one at a time. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #11. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #12. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–5 of the 12-week plan are done. Week 6 (transfers) is in progress: #11 is done, #12 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–5 of the 12-week plan are done. Week 6 (transfers) is in progress: #11 and #12 are done, #13 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -31,8 +31,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 ### In progress
 
 - [ ] Week 6 — Transfer
-  - [x] [#11] Set and change transaction PIN (US-04), including `GET /users/me`
-  - [ ] [#12] Recipient lookup by phone (US-07)
+  - [x] [#11] Set and change transaction PIN (US-04), including `GET /users/me` (PR #33)
+  - [x] [#12] Recipient lookup by phone (US-07)
   - [ ] [#13] Transfer with ordered pessimistic locks (US-08)
   - [ ] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
 
@@ -92,6 +92,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `noRollbackFor = BusinessException.class` keeps the counter when a wrong PIN throws. `verify` also uses `REQUIRES_NEW`, so the counter survives a rollback in the caller.
 - **For #13:** call `PinService.verify(userId, pin)` before opening the transfer transaction. Nested, it would hold two database connections.
 
+**Recipient lookup behaviour**
+
+- The `transfer` module (`com.khoaphamlee.wallet.transfer`) starts with `GET /recipients/lookup`. It calls `UserService.findActiveByPhone` in `auth`, which returns a `UserSummary` and never the `User` entity, and `WalletService.hasActiveWallet`.
+- An unknown phone, a disabled user, and a missing or locked wallet give the same 404 `RECIPIENT_NOT_FOUND`, so a sender cannot learn that an account is locked. A number that is not a Vietnamese mobile number gives 400 `VALIDATION_ERROR`.
+- In a query string an unencoded `+` means a space. `PhoneNumber.normalize` strips it, so `?phone=+849...` works as well as `%2B849...`.
+- `NameMask` keeps the first and last word and masks the words between them (`NGUYEN V*** A`). With one or two words, the first is masked (`P*** Khoa`, `K***`), or the full name would be visible. Case and accents stay as registered.
+- Looking up your own number works; only the transfer itself returns `SELF_TRANSFER_NOT_ALLOWED` (#13).
+- **For #13:** the lookup takes no lock and is only a preview. The transfer must check both wallets again under the lock, where a locked recipient wallet returns 403 `WALLET_LOCKED`.
+
 **Wallet behaviour**
 
 - The `wallet` module is in `com.khoaphamlee.wallet.wallet`. `auth` calls `WalletService`; `wallet` never imports `auth`.
@@ -140,10 +149,11 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 146 tests passed locally with #11.
+- **Failing tests:** none known. All 168 tests passed locally with #12.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
+  - Any logged-in user can look up phone numbers one by one and see which are registered. Masked names limit what they learn; add the lookup to the rate limits in week 9.
   - Setting the **first** PIN needs only an access token (US-04 does not ask for the password), so a stolen token could set it. Changing a PIN needs the current one. There is no "forgot PIN" flow.
   - If a second refresh with the same token arrives *after* the first one committed, it is treated as reuse and logs the user out everywhere.
 - **Tech debt / housekeeping:**
@@ -156,8 +166,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #11 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/recipient-lookup`.
-2. Implement **#12**: recipient lookup by phone number (US-07). Read the acceptance criteria in the GitHub issue first.
-3. Then #13 (transfers), which uses `PinService.verify` from #11 and the wallet row lock from #10.
+1. After the #12 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/transfer`.
+2. Implement **#13**: transfers with ordered pessimistic locks (US-08, ADR 0003). Read the acceptance criteria in the GitHub issue first. Use `PinService.verify` (#11) before the transaction, `UserService.findActiveByPhone` (#12), and the wallet row lock (#10). It also adds the 3-second lock timeout and 503 `SERVICE_BUSY`.
+3. Then #14 (transfer limits).
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

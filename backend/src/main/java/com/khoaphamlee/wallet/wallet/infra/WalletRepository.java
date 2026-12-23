@@ -1,6 +1,7 @@
 package com.khoaphamlee.wallet.wallet.infra;
 
 import com.khoaphamlee.wallet.wallet.domain.Wallet;
+import com.khoaphamlee.wallet.wallet.domain.WalletStatus;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +15,8 @@ public interface WalletRepository extends JpaRepository<Wallet, UUID> {
     Optional<Wallet> findByUserId(UUID userId);
 
     Optional<Wallet> findByCode(String code);
+
+    boolean existsByUserIdAndStatus(UUID userId, WalletStatus status);
 
     /**
      * Locks the wallet row until the transaction ends (ADR 0003). Do not load the same wallet earlier in
