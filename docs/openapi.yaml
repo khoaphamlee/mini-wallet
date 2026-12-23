@@ -482,7 +482,9 @@ components:
       description: |
         UUID created by the client once per user action and reused on retries.
         Same key and same body returns the original result. Same key with a different body returns
-        422 IDEMPOTENCY_KEY_REUSED. A key still being processed returns 409 DUPLICATE_REQUEST.
+        422 IDEMPOTENCY_KEY_REUSED. A key still being processed returns 409 DUPLICATE_REQUEST; wait a
+        moment and send the same request again. The result is the original one: a repeated top-up still
+        says PENDING after it was paid.
       schema:
         type: string
         format: uuid

@@ -14,8 +14,11 @@ import com.khoaphamlee.wallet.auth.application.PinService;
 import com.khoaphamlee.wallet.auth.application.RegistrationService;
 import com.khoaphamlee.wallet.auth.domain.User;
 import com.khoaphamlee.wallet.auth.infra.JwtService;
+import com.khoaphamlee.wallet.common.idempotency.IdempotencyService;
 import com.khoaphamlee.wallet.common.web.TraceIdFilter;
 import com.khoaphamlee.wallet.payment.application.TopupService;
+import com.khoaphamlee.wallet.transfer.application.TransferCommand;
+import com.khoaphamlee.wallet.transfer.application.TransferService;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +62,12 @@ class TransferApiTests {
 
     @Autowired
     private TopupService topupService;
+
+    @Autowired
+    private TransferService transferService;
+
+    @Autowired
+    private IdempotencyService idempotencyService;
 
     @Autowired
     private JwtService jwtService;
@@ -223,6 +232,28 @@ class TransferApiTests {
         assertThat(second).isEqualTo(first);
         assertThat(balance(sender)).isEqualTo(50_000);
         assertThat(balance(recipient)).isEqualTo(50_000);
+    }
+
+    /** The outer call holds the key, exactly like a first request that has not finished yet. */
+    @Test
+    void sameKeyWhileTheFirstRequestIsRunningIsAConflict() {
+        UUID key = UUID.randomUUID();
+        String body = json(recipient.getPhone(), 30_000, null, PIN);
+        String hash = transferService.requestHash(
+                new TransferCommand(sender.getId(), key, recipient.getPhone(), 30_000, null, PIN));
+
+        idempotencyService.execute(sender.getId(), key, hash, String.class, () -> {
+            try {
+                transfer(key, body)
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.code").value("DUPLICATE_REQUEST"));
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            return "done";
+        });
+
+        assertNoMoneyMoved();
     }
 
     @Test

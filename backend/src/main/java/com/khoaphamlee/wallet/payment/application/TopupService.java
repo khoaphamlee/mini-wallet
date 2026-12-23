@@ -67,8 +67,7 @@ public class TopupService {
                     "Top-up amount must be between " + MIN_AMOUNT + " and " + MAX_AMOUNT + " VND");
         }
 
-        // The TOPUP prefix keeps this hash different from any other kind of request with the same key.
-        String requestHash = Hashing.sha256Hex("TOPUP|" + amount);
+        String requestHash = requestHash(amount);
         Optional<TopupResult> existing = findExisting(userId, idempotencyKey, requestHash);
         if (existing.isPresent()) {
             return existing.get();
@@ -96,6 +95,14 @@ public class TopupService {
             // If there is no such order, another constraint failed: that is a bug, so rethrow it.
             return findExisting(userId, idempotencyKey, requestHash).orElseThrow(() -> ex);
         }
+    }
+
+    /**
+     * Two requests with the same hash ask for the same top-up. Used for both idempotency layers, Redis and
+     * the database. The TOPUP prefix keeps it different from any other kind of request with the same key.
+     */
+    public String requestHash(long amount) {
+        return Hashing.sha256Hex("TOPUP|" + amount);
     }
 
     private Optional<TopupResult> findExisting(UUID userId, UUID idempotencyKey, String requestHash) {

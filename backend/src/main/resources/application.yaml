@@ -11,6 +11,11 @@ spring:
     hikari:
       # ADR 0003: no statement waits longer than this for a lock. The API then returns 503 SERVICE_BUSY.
       connection-init-sql: SET lock_timeout = '3s'
+  data:
+    redis:
+      # The client waits 60 s by default. Fail fast instead: requests also work without Redis (ADR 0007).
+      connect-timeout: 1s
+      timeout: 1s
   jpa:
     open-in-view: false
     hibernate:

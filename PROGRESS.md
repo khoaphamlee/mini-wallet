@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-23, with #14. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-23, with #15. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
+**Status:** weeks 1–6 of the 12-week plan are done. Week 7 (idempotency and frontend) is in progress: #15 is done, #16 is next. MVP milestone `v0.1.0` is due 2027-01-03 (GitHub milestone "v0.1.0 MVP").
 
 ## Milestones
 
@@ -31,15 +31,18 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#11] Set and change transaction PIN (US-04), including `GET /users/me` (PR #33)
   - [x] [#12] Recipient lookup by phone (US-07) (PR #34)
   - [x] [#13] Transfer with ordered pessimistic locks (US-08) (PR #35)
-  - [x] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11)
+  - [x] [#14] Transfer limits and business error codes (BR-04, BR-05, BR-11) (PR #36)
 
-### Not started
+### In progress
 
 - [ ] Week 7 — Idempotency and frontend
-  - [ ] [#15] Idempotency-Key with Redis (US-09)
+  - [x] [#15] Idempotency-Key with Redis (US-09), ADR 0007
   - [ ] [#16] Concurrency test: 100 parallel transfers (NFR-1)
   - [ ] [#17] Frontend: project setup and login page
   - [ ] [#18] Frontend: home and transfer screens
+
+### Not started
+
 - [ ] Week 8 — History and MVP release
   - [ ] [#19] Transaction history API with filters and pagination (US-10)
   - [ ] [#20] Frontend: transaction history screen
@@ -104,13 +107,22 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `WalletService.transfer` locks both wallets, smaller id first, and checks status and balance after that. Ids are compared as text, because `UUID.compareTo` is signed and gives a different order than PostgreSQL. It returns both balances for the ledger.
 - Lock timeout: `SET lock_timeout = '3s'` on every connection (`connection-init-sql` in `application.yaml`), not the JPA hint from the first version of ADR 0003. It covers every lock wait, including foreign keys, the PIN check, top-up callbacks and Flyway migrations. `GlobalExceptionHandler` turns `PessimisticLockingFailureException` (timeout or deadlock) into 503 `SERVICE_BUSY`.
 - A transfer is saved as `SUCCESS` or not at all; it is never `PENDING` or `FAILED`.
-- Idempotency, database part only (Redis comes in #15): the hash is `SHA-256("TRANSFER|" + phone in +84 form + "|" + amount + "|" + note)`, without the PIN. After **any** business error inside the transaction, the service looks for an existing transfer with this key before it reports the error. Otherwise a double click that spends the whole balance would get `INSUFFICIENT_BALANCE` for a transfer that succeeded.
+- Idempotency, database part (the Redis part is below): the hash is `SHA-256("TRANSFER|" + phone in +84 form + "|" + amount + "|" + note)`, without the PIN. After **any** business error inside the transaction, the service looks for an existing transfer with this key before it reports the error. Otherwise a double click that spends the whole balance would get `INSUFFICIENT_BALANCE` for a transfer that succeeded.
 - A repeated request rebuilds the answer from saved data: `balanceAfter` comes from the ledger through `LedgerService.getBalanceAfter`, not from the current wallet balance.
 - `WALLET_LOCKED` says in `detail` whether it is the sender's or the recipient's wallet. The acceptance criteria ask for this, so a sender who enters the PIN can learn that a recipient's wallet is locked; the lookup hides it. A disabled recipient gives `RECIPIENT_NOT_FOUND`.
 - The note is stripped, a blank note becomes null, and control characters are refused (PostgreSQL cannot store `\0`).
 - Limits are in `TransferPolicy`: 1,000 to 20,000,000 VND per transfer and 50,000,000 VND per day. The range is checked first, before any database query or PIN check.
 - The daily total is read inside `moveMoney`, while the sender's wallet is locked and **after** the new row is inserted. The total therefore includes this transfer, and its own `created_at` decides the day, so there is no gap at midnight. Over the limit, the exception rolls everything back. `DAILY_LIMIT_EXCEEDED` says in `detail` how much is left today.
 - Only `SUCCESS` transfers sent by this wallet count, from midnight to midnight in Vietnam (`VietnamTime` in `common.time`, also used by `ReferenceCode`). If balance and daily limit both fail, the client gets `INSUFFICIENT_BALANCE`.
+
+**Idempotency behaviour (ADR 0007)**
+
+- The controllers of top-ups and transfers call `IdempotencyService.execute` (in `common.idempotency`), which runs the service or replays the stored response. The services keep their own database check, so they are safe without Redis.
+- `requestHash` in `TransferService` and `TopupService` is used by both layers. Change it in one place only.
+- Redis down or not answering: the request runs, a WARN is logged, and there is no 409. `spring.data.redis.timeout` is 1 s, because the default is 60 s.
+- Only the owner of a claim may complete or delete it (Lua scripts), in case a request takes longer than 60 s.
+- A repeated top-up now returns the original response (`PENDING`), not the current status. The HTTP status is not stored, because both endpoints always answer 201.
+- For week 11: `/actuator/health` returns 503 while Redis is down, although transfers still work.
 
 **Wallet behaviour**
 
@@ -130,7 +142,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - The `transaction` module (`com.khoaphamlee.wallet.transaction`) owns the `transactions` table, because both `payment` and `transfer` write to it. It imports only `common`. Callers get a `TransactionSummary`, never the `Transaction` entity. `TransactionService.createPendingTopup` uses `Propagation.MANDATORY`. `succeed` and `fail` only accept a `PENDING` transaction (BR-07).
 - `TopupService.create` is not `@Transactional`. It checks the amount and looks for an existing order, checks the wallet, creates the payment URL (a real gateway may need a network call), then uses `TransactionTemplate` for the two INSERTs only.
-- Idempotency, database part only (Redis comes in #15): `IdempotencyKey.parse` (in `common.idempotency`) accepts only full UUIDs. The request hash is `SHA-256("TOPUP|" + amount)`; the prefix separates request types. The same key and amount return the existing order with 201 and its current status. Another amount returns 422 `IDEMPOTENCY_KEY_REUSED`. A race is caught as `DataIntegrityViolationException`, then the order is read again **after** the rollback; if there is none, the error is rethrown. Until #15, `DUPLICATE_REQUEST` is never returned and keys do not expire after 24 hours.
+- Idempotency, database part (the Redis part is below): `IdempotencyKey.parse` (in `common.idempotency`) accepts only full UUIDs. The request hash is `SHA-256("TOPUP|" + amount)`; the prefix separates request types. At this layer, the same key and amount return the existing order with its current status. Another amount returns 422 `IDEMPOTENCY_KEY_REUSED`. A race is caught as `DataIntegrityViolationException`, then the order is read again **after** the rollback; if there is none, the error is rethrown. Keys in the database never expire, so a key is still recognised after its 24 hours in Redis.
 - `PaymentOrder` ids are chosen by the application (the payment URL contains them), so it implements `Persistable` to avoid a SELECT before the INSERT. `expiresAt` is cut to microseconds, the precision PostgreSQL stores.
 - A locked wallet gets 403 `WALLET_LOCKED` when creating a top-up. The check takes no lock; the callback checks again under the lock (see below).
 - `spring.jackson.deserialization.accept-float-as-int: false`: by default `10000.5` was read as `10000`. It is now a 400 in every request body.
@@ -151,6 +163,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - Integration tests: `@SpringBootTest` + `@Import(TestcontainersConfiguration.class)`. MockMvc is built by hand: `MockMvcBuilders.webAppContextSetup(context).addFilters(traceIdFilter).apply(springSecurity())` (not `@AutoConfigureMockMvc`).
 - Tests share one database per Spring context, so test data must be unique: use `AuthTestData.randomEmail()` / `randomPhone()`.
+- `IdempotencyServiceTests` pauses Redis with `CLIENT PAUSE` to test timeouts. `TransferWithoutRedisTests` has a context without a Redis container and covers the database layer through HTTP.
 - `ErrorCodeDocumentationTests` reads the error tables in `docs/architecture.md` and `SPEC.md` and compares codes and HTTP statuses with `ErrorCode`. Keep the table format `| codes | status |`.
 - Concurrency tests start threads together with a `CountDownLatch` and assert exactly one winner.
 
@@ -161,7 +174,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Bugs, failing tests, open items
 
-- **Failing tests:** none known. All 214 tests passed locally with #14.
+- **Failing tests:** none known. All 225 tests passed locally with #15.
 - **Known limitations (accepted):**
   - Access tokens cannot be revoked before they expire (15 minutes); logout only revokes the refresh token.
   - `POST /auth/register` reveals whether an email or phone is registered (409). Accepted for usability; mitigate with rate limiting (week 9).
@@ -178,8 +191,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. After the #14 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b feat/redis-idempotency`.
-2. Implement **#15**: `Idempotency-Key` with Redis for top-ups and transfers (US-09, BR-10). The database part already works in `TopupService` and `TransferService`; Redis goes in front of it.
-3. Then #16 (100 parallel transfers), and the frontend: #17 and #18.
+1. After the #15 pull request is merged, start a branch from up-to-date `main`: `git checkout main && git pull && git checkout -b test/parallel-transfers`.
+2. Implement **#16**: concurrency test with 100 parallel transfers (NFR-1).
+3. Then the frontend: #17 and #18.
 4. Housekeeping when convenient: update the README status, add `.gitattributes`.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
