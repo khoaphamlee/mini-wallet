@@ -84,6 +84,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 - `docs/security.md` has the review, the open risks and what was fixed.
 - Dependabot alerts and security updates are repository settings, not files. Dependabot opens its pull requests on Mondays, small updates together, major versions one by one.
+- GitHub only reads the libraries named in `pom.xml`. `dependency-submission.yml` sends the complete list after each push to `main`; without it, Dependabot would not warn about Tomcat, for example.
 - CodeQL is not a required check: the ruleset only requires `build`. Look at its result before merging.
 - CodeQL watches a real build of the backend, because it does not see the code that Lombok generates otherwise. It does not scan the tests.
 - When Maven is updated, `distributionSha256Sum` in `maven-wrapper.properties` must change too. Maven Central only has a SHA-512, so compute the SHA-256 after checking that one.
@@ -255,7 +256,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - **Tech debt / housekeeping:**
   - No root `.gitattributes`. The Windows checkout uses CRLF, the Mac and CI use LF; consider `* text=auto eol=lf` (then `git add --renormalize .`). Running git from a Linux shell on the Windows checkout shows every file as modified; use Windows git or `git -c core.autocrlf=true status`.
   - `@Column(unique = true)` on `User` is documentation only (schema comes from Flyway).
-  - CI still runs `chmod +x mvnw`; harmless, remove once `mvnw` is committed with the executable bit.
   - Check that the GitHub Projects board is public.
 - **Environment notes:** two machines are used. Windows (`D:\Project\mini-wallet`): use `cmd` (`mvnw verify`) or PowerShell (`.\mvnw verify`). Mac (`~/mini-wallet`): `./mvnw verify`; its remote is `https://khoaphamlee@github.com/khoaphamlee/mini-wallet.git` with a personal fine-grained token, because the Keychain also holds a work GitHub account. Docker must be running for tests (OrbStack on the Mac).
 

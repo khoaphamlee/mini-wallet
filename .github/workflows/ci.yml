@@ -29,10 +29,6 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # The wrapper was committed from Windows without the executable bit.
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
-
       # Runs Spotless check, unit tests and Testcontainers-based integration tests.
       - name: Build and test
         run: ./mvnw -B verify

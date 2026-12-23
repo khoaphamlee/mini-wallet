@@ -31,9 +31,9 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 ## A03 Software Supply Chain Failures
 
-- **Protection:** Dependabot alerts and security updates are on, with weekly updates for Maven, npm and GitHub Actions. npm packages are pinned with checksums in `package-lock.json`, and CI installs with `npm ci`. The Maven wrapper checks the checksum of Maven. The token of the CI jobs can only read the code; the CodeQL job can also upload its results.
+- **Protection:** Dependabot alerts and security updates are on, with weekly updates for Maven, npm and GitHub Actions. GitHub gets the complete list of Maven libraries, including those that Spring Boot brings along. npm packages are pinned with checksums in `package-lock.json`, and CI installs with `npm ci`. The Maven wrapper checks the checksum of Maven. The token of the CI jobs can only read the code; the CodeQL job can also upload its results. Only the job that sends the list of libraries can write, so it never runs for pull requests, and its action is pinned to a commit.
 - **Shown by:** `.github/dependabot.yml`, `.github/workflows/`. On 2026-12-23, `npm audit` and a check of all 192 Maven libraries against [osv.dev](https://osv.dev) found nothing after the update.
-- **Open risks:** GitHub Actions and Docker images are pinned to a version tag, not to a checksum, so whoever controls the tag controls the content.
+- **Open risks:** The other GitHub Actions and the Docker images are pinned to a version tag, not to a checksum, so whoever controls the tag controls the content.
 
 ## A04 Cryptographic Failures
 
