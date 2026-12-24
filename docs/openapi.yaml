@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Mini Wallet API
-  version: 0.1.0
+  version: 1.0.0
   description: |
     REST API for Mini Wallet, a small e-wallet built to practise enterprise backend patterns:
     pessimistic locking, idempotency keys, double-entry ledger and the outbox pattern.

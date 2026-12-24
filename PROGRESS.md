@@ -1,8 +1,8 @@
 # Progress
 
-Last updated: 2026-12-24, during week 11. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-24, with release `v1.0.0`. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** weeks 1–10 of the 12-week plan are done. The MVP is release `v0.1.0`; weeks 9 and 10 are not released yet. Week 11 (deployment and monitoring) is in progress.
+**Status:** release `v1.0.0` contains everything that needs no server. Left are the parts of week 11 that are on hold (#75, #76) and a real message in Telegram (#74).
 
 ## Milestones
 
@@ -56,6 +56,8 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#62] Outbox relay: publish events to RabbitMQ (PR #68)
   - [x] [#63] Email when money is received (PR #69)
 
+- [x] Week 12 — Measure and polish: k6 load tests, runbook, README, demo GIF, release `v1.0.0`
+
 ### In progress
 
 - [ ] Week 11 — Deployment and monitoring (GitHub milestone "Week 11 – Deployment and monitoring"). #55 is split over #71–#74
@@ -66,10 +68,6 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [ ] [#74] Prometheus, Grafana and alerts: done except for a real message in Telegram, which needs the user's bot (`deploy/README.md`)
   - [ ] [#75] Deploy to a VPS with automatic rollback (on hold)
   - [ ] [#76] Nightly database backups with a tested restore (on hold)
-
-### Not started
-
-- [ ] Week 12 — Measure and polish: tag `v1.0.0`. The k6 load tests, the runbook, the README and the demo GIF are done
 
 ## Decisions made during implementation
 
@@ -367,5 +365,5 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
 2. #74: the user creates a Telegram bot and runs `deploy/setup-telegram.sh`, which sends a test alert. Then close #74 and #55.
-3. The rest of week 12: tag `v1.0.0`.
+3. Finish the release if `gh release view v1.0.0` finds nothing: when CI on `main` is green, tag that commit `v1.0.0` and create the GitHub release with the text from `CHANGELOG.md`. The deployment will be `v1.1.0`.
 4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

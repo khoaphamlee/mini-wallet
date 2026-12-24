@@ -4,6 +4,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
+The wallet is ready to be operated, not only to be used: stronger security, emails, a nightly check of all balances, monitoring with alerts, and a production setup with Docker Compose. There is still no public deployment, and no real money: the payment gateway is a mock.
+
+### Upgrading from 0.1.0
+
+- Run `docker compose up -d` first, because RabbitMQ and Mailpit are new. The database is migrated when the application starts. Accounts, balances and PINs keep working
+- Do not go back to 0.1.0 afterwards: it refuses PINs that were used or set with 1.0.0
+
 ### Added
 
 - Rate limits: login and registration 5 per minute per IP address, transfers 10 and recipient lookups 20 per minute per user. Over a limit the API returns 429 `RATE_LIMITED` with `Retry-After`
@@ -16,7 +25,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Metrics for Prometheus on their own port in production: transfers, top-ups, security events, waiting events and emails. Logs in production are JSON with the trace id and the user id
 - Monitoring with Prometheus and Grafana at `/grafana/`, and alerts to Telegram, for example when the application is down, a request fails with 500 or balances do not match the ledger. An existing `deploy/.env` needs `GRAFANA_PASSWORD`. `deploy/setup-telegram.sh` connects a Telegram bot
 - A reused refresh token is written to the audit log
+- A [runbook](docs/runbook.md) for every alert, and load tests with k6 in `load-test/`
 - Nightly reconciliation at 02:00 Vietnam time: compares balances, transactions and the ledger, and logs every difference as `ERROR`
+
+### Changed
+
+- Transfers are much faster, because checking a PIN needs less CPU: 200 per second on a laptop, with a p95 between 40 and 264 ms. Before, 100 per second were too many ([results](docs/performance.md))
 
 ### Security
 
@@ -35,6 +49,14 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Registration no longer keeps a database connection busy while the password is hashed, so many registrations at once do not slow down other requests
 - Two registrations at the same moment could report the wrong field as already in use, if the email contained the name of a database constraint
 - A header with characters that are not allowed, for example in `Idempotency-Key`, returned 500. It now returns 400 `VALIDATION_ERROR`
+
+### Known issues
+
+- Reloading the web app logs the user out, because tokens are kept in memory only
+- Email addresses and phone numbers are not verified, and a forgotten password or PIN cannot be reset
+- There are no automatic backups of the database
+- Admins have no screens. Refunds are done by hand
+- The published Docker images only run on Intel and AMD processors (`amd64`)
 
 ## [0.1.0] - 2026-12-23
 
@@ -72,5 +94,6 @@ First release (MVP): a user can register, top up through a mock payment gateway,
 - There is no rate limiting yet, so registration and recipient lookup can be used to find out which phone numbers have an account
 - Reloading the web app logs the user out, because tokens are kept in memory only
 
-[Unreleased]: https://github.com/khoaphamlee/mini-wallet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/khoaphamlee/mini-wallet/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/khoaphamlee/mini-wallet/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/khoaphamlee/mini-wallet/releases/tag/v0.1.0
