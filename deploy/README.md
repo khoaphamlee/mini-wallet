@@ -40,15 +40,14 @@ These alerts run on the same server. If the whole server is down, nobody is told
 
 ### Alerts to Telegram
 
-1. In Telegram, send `/newbot` to `@BotFather`. It gives you the token of the new bot. Whoever has the token controls the bot, so treat it like a password.
-2. Open the chat with your bot and press Start. A bot cannot write first.
-3. Open `https://api.telegram.org/bot<token>/getUpdates` in a private browser window. The number after `"chat":{"id":` is the chat id.
-4. Write both into `.env` as `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
-5. Start Alertmanager again and send a test. It arrives after about 15 seconds:
+1. In Telegram, send `/newbot` to `@BotFather`. It gives you the token of the new bot. Whoever has the token controls the bot: treat it like a password, and never send it in a chat or an email. If that happened, `/revoke` gives you a new one.
+2. Run the script below. It asks for the token, shows a link where you press Start, saves both settings in `.env` and sends a test alert:
 
 ```bash
-docker compose up -d alertmanager
+./setup-telegram.sh
 ```
+
+To send another test later:
 
 ```bash
 docker compose exec alertmanager amtool alert add TestAlert severity=warning --annotation='summary="This is only a test"' --alertmanager.url=http://localhost:9093
@@ -64,7 +63,7 @@ If nothing arrives, `docker compose logs alertmanager` shows the answer of Teleg
 | `SITE_ADDRESS` | The same for Caddy. A domain without `http://` switches on HTTPS with an automatic certificate |
 | `HTTP_PORT`, `HTTPS_PORT` | Ports on the host. Default: 80 and 443 |
 | `IMAGE_TAG` | Which version to run: the commit on `main`. Default: `latest` |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Where alerts go. Empty: alerts are only shown in Grafana |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Where alerts go, set by `setup-telegram.sh`. Empty: alerts are only shown in Grafana |
 | Others | Passwords and keys, created by `create-env.sh` |
 
 A `.env` from before the monitoring needs a new line `GRAFANA_PASSWORD=` with a password of your choice.

@@ -119,6 +119,12 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `@ProductionTest` starts a real Tomcat with `application-prod.yaml`. It switches JSON logs off, because the log format belongs to the whole JVM. A new `${VARIABLE}` in that file must be added there.
 - The deployment uses `/actuator/health/readiness` (PostgreSQL only), because `/actuator/health` is 503 while Redis is down.
 
+**Test coverage (NFR-9)**
+
+- `./mvnw verify` fails if a package with services or domain code has less than 70% of its lines or branches covered. On 2026-12-24 it was 98% of the lines and 93% of the branches. The report is `backend/target/site/jacoco/index.html`.
+- `lombok.config` makes JaCoCo leave out generated code. Otherwise unused getters would count as untested.
+- 70% is a limit against untested packages, not a goal. Coverage shows which code ran, not whether a test would notice a bug.
+
 **Monitoring (#74)**
 
 - Alert rules live in Prometheus and not in Grafana, because `promtool` can test them. Every new rule needs a case in `alerts_test.yml`. Pull requests run these tests.
@@ -345,7 +351,6 @@ These are settled and already in the code, but not written in `docs/` (or only p
 ## Next steps
 
 1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
-2. #74: the user creates a Telegram bot and sends a test alert (`deploy/README.md`). Then close #74 and #55.
-3. Test coverage of at least 70% with JaCoCo in CI (NFR-9). No issue yet.
-4. The part of week 12 that needs no server: k6 on a developer machine, README, demo GIF, runbook. No issues yet. Try k6 early: every transfer compares the PIN with BCrypt, so 200 transfers per second (NFR-3) need a lot of CPU.
-5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+2. #74: the user creates a Telegram bot and runs `deploy/setup-telegram.sh`, which sends a test alert. Then close #74 and #55.
+3. The part of week 12 that needs no server: k6 on a developer machine, README, demo GIF, runbook. No issues yet. Try k6 early: every transfer compares the PIN with BCrypt, so 200 transfers per second (NFR-3) need a lot of CPU.
+4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
