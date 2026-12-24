@@ -7,7 +7,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf
 # downloads them. (dependency:go-offline does the same, but takes minutes and downloads much more.)
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN ./mvnw -B -q package -Dmaven.test.skip=true -Dspring-boot.repackage.skip=true && rm -rf target
+# Maven Central sometimes refuses downloads for a while (HTTP 429). A new try keeps what is already there.
+RUN for pause in 10 30 60 0; do \
+        ./mvnw -B -q package -Dmaven.test.skip=true -Dspring-boot.repackage.skip=true && break; \
+        [ "$pause" != 0 ] || exit 1; \
+        sleep "$pause"; \
+    done; rm -rf target
 COPY src src
 # CI has run the tests before, and they need Docker.
 RUN ./mvnw -B -q package -Dmaven.test.skip=true \
