@@ -27,7 +27,7 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 - **Protection:** production secrets come from environment variables, and the application does not start without them. The mock gateway only exists in the profiles `local` and `demo`. Actuator shows only `health` and `info`; in production also metrics, and all of it on port 8081, which is not published. CORS allows only the frontend. Errors never contain a stack trace.
 - **Response headers:** `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store`, and `Strict-Transport-Security` on HTTPS. These are for the API. Caddy adds its own for the frontend (`frontend/Caddyfile`); its `Content-Security-Policy` only allows files from the same address. In production only Caddy can be reached from outside, and Redis has a password.
 - **Shown by:** `SecurityHeadersTests`, `MockGatewayProfileTests`, `GlobalExceptionHandlerTests`, `application-prod.yaml`.
-- **Open risks:** production is not set up yet: headers of the frontend, network access and passwords of Redis and PostgreSQL ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)).
+- **Open risks:** the production setup was only tried on a developer machine and in CI, not on a server yet ([khoaphamlee/mini-wallet#75](https://github.com/khoaphamlee/mini-wallet/issues/75)).
 
 ## A03 Software Supply Chain Failures
 
@@ -61,9 +61,9 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 ## A08 Software or Data Integrity Failures
 
-- **Protection:** a payment callback needs a valid HMAC signature and the right amount. Ledger entries are only inserted, never changed. Changes reach `main` only through a pull request with a green build. JSON is read into fixed record types only.
-- **Shown by:** `MockCallbackApiTests`, `LedgerEntryRepositoryTests`.
-- **Open risks:** only the code protects the ledger, not the database. The nightly reconciliation finds balances and transactions that do not match the ledger, but not a change that keeps all sums equal. The application owns its tables, so stolen database credentials are enough to change the ledger ([khoaphamlee/mini-wallet#55](https://github.com/khoaphamlee/mini-wallet/issues/55)).
+- **Protection:** a payment callback needs a valid HMAC signature and the right amount. Ledger entries are only inserted, never changed: in production the database user of the application has no right to do more ([ADR 0009](adr/0009-restricted-database-user.md)). Changes reach `main` only through a pull request with a green build. JSON is read into fixed record types only.
+- **Shown by:** `MockCallbackApiTests`, `LedgerEntryRepositoryTests`, `ApplicationDatabaseUserTests`.
+- **Open risks:** stolen credentials of the application can still add wrong ledger entries and change balances. The nightly reconciliation finds balances and transactions that do not match the ledger, but not a change that keeps all sums equal. Whoever has the credentials of the owner can change everything.
 
 ## A09 Security Logging and Alerting Failures
 
