@@ -32,7 +32,7 @@ Passwords do not change: they are longer, and a login is much rarer than a trans
 | BCrypt cost 8 without a key | One line | Guessing gets 4 times faster |
 | Keep cost 10 and lower the target | No work | Slow, and still not safe |
 | Only HMAC, without BCrypt | Fastest | If the key is stolen too, all PINs are known within seconds |
-| Ask for the PIN only for large amounts | Fewer checks | Changes a business rule (BR-06) |
+| Ask for the PIN only for large amounts | Fewer checks | Changes what F6 promises: every transfer needs the PIN |
 
 ## Consequences
 
