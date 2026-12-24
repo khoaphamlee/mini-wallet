@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-23, during week 11. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
+Last updated: 2026-12-24, during week 11. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
 **Status:** weeks 1–10 of the 12-week plan are done. The MVP is release `v0.1.0`; weeks 9 and 10 are not released yet. Week 11 (deployment and monitoring) is in progress.
 
@@ -62,10 +62,10 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#70] Docker images for backend and frontend (PR #77)
   - [x] [#71] Metrics and JSON logs (NFR-8) (PR #78)
   - [x] [#72] Separate database users and audit log retention (PR #79)
-  - [x] [#73] Production Compose file with Caddy and HTTPS
+  - [x] [#73] Production Compose file with Caddy and HTTPS (PR #80)
   - [ ] [#74] Prometheus, Grafana and alerts
-  - [ ] [#75] Deploy to a VPS with automatic rollback
-  - [ ] [#76] Nightly database backups with a tested restore
+  - [ ] [#75] Deploy to a VPS with automatic rollback (on hold)
+  - [ ] [#76] Nightly database backups with a tested restore (on hold)
 
 ### Not started
 
@@ -77,7 +77,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 **Stack and layout**
 
-- Java 21, Spring Boot 4.2.1, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 7 (`redis:7-alpine`), RabbitMQ 4 (`rabbitmq:4-alpine`, locally with the management page on port 15672). Testcontainers uses the same pinned images.
+- Java 21, Spring Boot 4.2.1, Maven wrapper, PostgreSQL 17 (`postgres:17-alpine`), Redis 8 (`redis:8-alpine`), RabbitMQ 4 (`rabbitmq:4-alpine`, locally with the management page on port 15672). Testcontainers uses the same pinned images.
 - Root package `com.khoaphamlee.wallet`; Maven project in `backend/`. Security lives in `common.security`, JWT in `auth.infra`, the shared `Clock` bean in `common.time`, `TraceIdFilter` in `common.web`.
 - Migrations are split by when tables are needed: `V1` has only `users`, `wallets`, `transactions`, `ledger_entries`, `refresh_tokens` and seeds the `SYSTEM_TOPUP` wallet. `V2` adds `payment_orders` (#9), `V3` adds `audit_logs` (#46); `outbox_events` later. Never edit a migration that has run.
 - Local PostgreSQL is published on port **5433**, not 5432, because a PostgreSQL installed on the Windows machine already uses 5432.
@@ -124,6 +124,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - The frontend image is Caddy with the built files. It also passes `/api` and `/mock-gateway` to the backend, so production needs no separate Nginx.
 - Images are built for every pull request, but only published from `main` after `build` succeeded, by a job that is the only one with `packages: write`.
 - `mvnw` needs `unzip` in the image. Without it, it downloads another archive of Maven, whose checksum differs from `distributionSha256Sum`.
+- The frontend image starts TypeScript and Vite right after `npm ci`. npm does not report a failed download of their platform packages, and Docker would keep the broken layer.
 - Dependabot must not move the base image to another major version of Java: the project stays on 21 (LTS).
 - Both containers run as their own user, and the application cannot write to its own files.
 
@@ -132,6 +133,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `docs/security.md` has the review, the open risks and what was fixed.
 - Dependabot alerts and security updates are repository settings, not files. Dependabot opens its pull requests on Mondays, small updates together, major versions one by one.
 - GitHub only reads the libraries named in `pom.xml`. `dependency-submission.yml` sends the complete list after each push to `main`; without it, Dependabot would not warn about Tomcat, for example.
+- After a merge, look at the CodeQL alerts of `main` too. A pull request only shows alerts for the lines it changes. Two alerts were dismissed as false positives: CSRF protection is off, because the API uses a Bearer header and no cookies; and the page of the mock gateway prints only a UUID, numbers and enum names.
+- `codeql.yml` and `dependency-submission.yml` only read the Maven cache that `ci.yml` saves. Path and key must be the same in all three.
 - CodeQL is not a required check: the ruleset only requires `build`. Look at its result before merging.
 - CodeQL watches a real build of the backend, because it does not see the code that Lombok generates otherwise. It does not scan the tests.
 - When Maven is updated, `distributionSha256Sum` in `maven-wrapper.properties` must change too. Maven Central only has a SHA-512, so compute the SHA-256 after checking that one.
@@ -332,5 +335,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 ## Next steps
 
-1. Week 11: #71 to #74 need no server. #75 and #76 need a VPS, a domain and a storage for backups.
-2. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
+2. #74: Prometheus, Grafana and alerts. Alerts go to Telegram.
+3. Test coverage of at least 70% with JaCoCo in CI (NFR-9). No issue yet.
+4. The part of week 12 that needs no server: k6 on a developer machine, README, demo GIF, runbook. No issues yet. Try k6 early: every transfer compares the PIN with BCrypt, so 200 transfers per second (NFR-3) need a lot of CPU.
+5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

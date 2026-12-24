@@ -106,8 +106,9 @@ jobs:
       - name: Start the whole application
         working-directory: deploy
         run: |
-          ./create-env.sh http://localhost
-          echo "IMAGE_TAG=ci" >> .env
+          # Port 443 is sometimes in use on the machines of GitHub.
+          ./create-env.sh http://localhost:8088
+          printf 'IMAGE_TAG=ci\nHTTPS_PORT=8443\n' >> .env
           docker compose up -d --no-build --wait
 
       - name: Check it from outside

@@ -193,7 +193,7 @@ Errors raised by Spring itself keep their status; 400 uses `VALIDATION_ERROR`, o
 
 ## 10. Tech stack and environments
 
-Java 21, Spring Boot 4.2, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 7, RabbitMQ 4, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: Prometheus, Grafana, Caddy, k6.
+Java 21, Spring Boot 4.2, Spring Security (OAuth2 Resource Server), Spring Data JPA, PostgreSQL 17, Flyway, Redis 8, RabbitMQ 4, JUnit 5, Testcontainers, Docker Compose, GitHub Actions. Frontend: React 19 + TypeScript (Vite), React Router, Vitest. Planned: Prometheus, Grafana, Caddy, k6.
 
 | Environment | Profile | Notes |
 | --- | --- | --- |
