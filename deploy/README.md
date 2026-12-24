@@ -27,6 +27,7 @@ The dashboard is at `/grafana/`, with the user `admin` and the `GRAFANA_PASSWORD
 | Alert | When |
 | --- | --- |
 | `ApplicationDown` | The backend has not answered for 2 minutes |
+| `NoDatabaseConnection` | A request got no database connection within 5 seconds |
 | `ServerErrors` | An answer had status 500 |
 | `ManyFailedLogins` | More than 20 failed logins in 10 minutes |
 | `PinsLocked` | 3 or more PINs locked in one hour |

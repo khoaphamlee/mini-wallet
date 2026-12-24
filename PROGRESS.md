@@ -143,6 +143,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - The smoke test compares every metric name in the rules and the dashboard with what Prometheus knows. A wrong name causes no error, only an alert that never fires.
 - `increase()` does not see the first error 500, because Spring creates that counter with the first error. `ServerErrors` handles this with `unless ... offset`.
 - Alertmanager cannot read environment variables. `start.sh` writes the Telegram settings into files in memory, and sends nothing if they are empty.
+- A request waits at most 5 seconds for a database connection, then gets 503 `SERVICE_BUSY`. The default of HikariCP is 30 seconds. The value is in milliseconds: HikariCP does not understand `5s`, and the application would not start.
 - Every alert needs a section with its name in `docs/runbook.md`. The smoke test checks that, and the messages link to it.
 - #75: an automatic rollback must never go back to before `a2506dd`, because older versions lock correct PINs. The published images are only for `amd64`, so an ARM server cannot run them.
 - Grafana keeps nothing on disk. Its dashboard and data sources come from Git.

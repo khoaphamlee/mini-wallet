@@ -4,15 +4,18 @@ import com.khoaphamlee.wallet.common.web.TraceIdFilter;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedRuntimeException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.firewall.RequestRejectedException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -69,6 +72,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(PessimisticLockingFailureException.class)
     ResponseEntity<ProblemDetail> handleLockFailure(PessimisticLockingFailureException ex) {
         log.warn("Could not get a database lock: {}", ex.getMostSpecificCause().getMessage());
+        ErrorCode errorCode = ErrorCode.SERVICE_BUSY;
+        return ResponseEntity.status(errorCode.status()).body(toProblem(errorCode, errorCode.title()));
+    }
+
+    /**
+     * PostgreSQL is down, or all connections stayed busy for {@code connection-timeout}. No database
+     * transaction was started, so the client can safely send the request again.
+     */
+    @ExceptionHandler({CannotCreateTransactionException.class, CannotGetJdbcConnectionException.class})
+    ResponseEntity<ProblemDetail> handleNoDatabaseConnection(NestedRuntimeException ex) {
+        // No stack trace: while PostgreSQL is down, every request ends here.
+        log.error(
+                "Could not get a database connection: {}",
+                ex.getMostSpecificCause().getMessage());
         ErrorCode errorCode = ErrorCode.SERVICE_BUSY;
         return ResponseEntity.status(errorCode.status()).body(toProblem(errorCode, errorCode.title()));
     }

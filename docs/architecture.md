@@ -120,6 +120,7 @@ Các điểm quan trọng:
 - **Hạn mức ngày tính sau khi INSERT.** Tổng trong ngày đã gồm giao dịch đang tạo, và ngày lấy theo `created_at` của chính giao dịch đó, nên không lệch ngày khi chuyển lúc nửa đêm. Vượt hạn mức thì rollback toàn bộ.
 - **Thứ tự khóa cố định.** Luôn khóa ví có id nhỏ hơn trước. A chuyển B và B chuyển A cùng lúc vẫn không deadlock (ADR 0003).
 - **Timeout khóa.** `lock_timeout = '3s'` của PostgreSQL áp dụng cho mọi connection, nên cũng có tác dụng với callback nạp tiền và kiểm tra PIN. Hết thời gian chờ, hoặc PostgreSQL phát hiện deadlock, thì trả lỗi tạm thời (503, `SERVICE_BUSY`) thay vì treo request.
+- **Không lấy được kết nối database.** Request chờ tối đa 5 giây (`connection-timeout`), rồi trả 503 `SERVICE_BUSY`. Mặc định là 30 giây, khiến mọi người dùng bị treo khi PostgreSQL sập. Phải dài hơn `lock_timeout`, nếu không một ví bị khóa lâu cũng làm request khác lỗi theo.
 - **Trùng key cùng lúc.** Request thứ hai chờ khóa ví, rồi có thể thấy số dư không đủ vì request đầu đã chuyển hết tiền. Vì vậy khi transaction thất bại, service tìm giao dịch đã có theo key trước khi trả lỗi.
 - **Admin khóa ví trong lúc đang chuyển tiền.** Cả hai đều khóa dòng ví trước. Ai đến trước thì xong trước: lệnh chuyển đang chạy hoàn tất rồi ví mới bị khóa, lệnh đến sau thấy ví đã khóa và bị từ chối.
 - **Ví bị khóa.** `POST /transfers` trả `WALLET_LOCKED` cho cả ví gửi và ví nhận (US-08), còn tra cứu người nhận trả `RECIPIENT_NOT_FOUND`.
