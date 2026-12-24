@@ -15,7 +15,7 @@ It is a portfolio project built the way a production team would build it: requir
 - **More than 400 backend tests** against real PostgreSQL, Redis and RabbitMQ, at least 70% coverage in every package with business rules
 - **Ready to operate:** Docker Compose starts everything behind Caddy, with dashboards, alerts to Telegram and a [runbook](docs/runbook.md)
 
-> **Status:** complete except for a public deployment. There is no real money: the payment gateway is a mock. Changes since `v0.1.0` are in the [changelog](CHANGELOG.md).
+> **Status:** [`v1.0.0`](CHANGELOG.md) is complete except for a public deployment. There is no real money: the payment gateway is a mock.
 
 <details>
 <summary>Screenshots</summary>
