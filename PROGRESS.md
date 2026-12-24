@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-24, with release `v1.0.0`. Read together with [`SPEC.md`](SPEC.md) and [`CLAUDE.md`](CLAUDE.md).
 
-**Status:** release `v1.0.0` contains everything that needs no server. Left are the parts of week 11 that are on hold (#75, #76) and a real message in Telegram (#74).
+**Status:** release `v1.0.0` contains everything that needs no server. Left are the two parts of week 11 that need a server and are on hold (#75, #76).
 
 ## Milestones
 
@@ -65,7 +65,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#71] Metrics and JSON logs (NFR-8) (PR #78)
   - [x] [#72] Separate database users and audit log retention (PR #79)
   - [x] [#73] Production Compose file with Caddy and HTTPS (PR #80)
-  - [ ] [#74] Prometheus, Grafana and alerts: done except for a real message in Telegram, which needs the user's bot (`deploy/README.md`)
+  - [x] [#74] Prometheus, Grafana and alerts (PR #84). A test alert arrived in the user's Telegram on 2026-12-24
   - [ ] [#75] Deploy to a VPS with automatic rollback (on hold)
   - [ ] [#76] Nightly database backups with a tested restore (on hold)
 
@@ -364,6 +364,5 @@ These are settled and already in the code, but not written in `docs/` (or only p
 ## Next steps
 
 1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
-2. #74: the user creates a Telegram bot and runs `deploy/setup-telegram.sh`, which sends a test alert. Then close #74 and #55.
-3. Finish the release if `gh release view v1.0.0` finds nothing: when CI on `main` is green, tag that commit `v1.0.0` and create the GitHub release with the text from `CHANGELOG.md`. The deployment will be `v1.1.0`.
-4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+2. Nothing is left that needs no server. The deployment will be `v1.1.0`. #75 comes first, then #76.
+3. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
