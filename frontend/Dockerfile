@@ -1,7 +1,9 @@
 FROM node:26-alpine AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
-RUN npm ci
+# TypeScript and Vite come with an optional package for each platform. npm says nothing if its download
+# fails, so start both here. Otherwise Docker would keep the broken layer and every build would fail.
+RUN npm ci && npx tsc --version && npx vite --version
 COPY . .
 RUN npm run build
 

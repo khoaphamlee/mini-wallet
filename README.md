@@ -36,7 +36,7 @@ It is a portfolio project built the way a production team would build it: requir
 
 ## Tech stack
 
-Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · PostgreSQL 17 · Flyway · Redis 7 · RabbitMQ 4 · JUnit 5 · Testcontainers · Docker Compose · GitHub Actions
+Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · PostgreSQL 17 · Flyway · Redis 8 · RabbitMQ 4 · JUnit 5 · Testcontainers · Docker Compose · GitHub Actions
 
 Frontend: React 19 · TypeScript · Vite · React Router · Vitest
 

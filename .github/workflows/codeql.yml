@@ -42,7 +42,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+
+      # Uses the libraries that the job "backend" in ci.yml saved. Path and key must be the same there.
+      # Without them this job downloads everything, and Maven Central often refuses that (HTTP 429).
+      - uses: actions/cache/restore@v6
+        if: matrix.language == 'java-kotlin'
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ hashFiles('backend/pom.xml', 'backend/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       - uses: github/codeql-action/init@v4
         with:
