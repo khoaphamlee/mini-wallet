@@ -6,37 +6,80 @@ An e-wallet, with a Spring Boot API and a React web app, that keeps every balanc
 
 It is a portfolio project built the way a production team would build it: requirements and design documents first, architecture decision records, migrations, automated tests and CI on every pull request.
 
-> **Status:** the MVP ([`v0.1.0`](CHANGELOG.md)) is complete and runs locally. Security hardening, events and reconciliation are done since then. Monitoring and load tests too ([results](docs/performance.md)). Next: deployment.
+<img src="docs/images/demo.gif" width="300" align="right" alt="Sending 150,000 dong: phone number, masked name and amount, PIN, result, history, and the balance of the recipient">
+
+**In short**
+
+- **Money is never lost or created.** Row locks, idempotency keys and a double-entry ledger, checked by a job every night
+- **Tested under load:** 200 transfers per second, p95 between 40 and 264 ms on a laptop, and every balance matched the ledger afterwards ([results](docs/performance.md))
+- **More than 400 backend tests** against real PostgreSQL, Redis and RabbitMQ, at least 70% coverage in every package with business rules
+- **Ready to operate:** Docker Compose starts everything behind Caddy, with dashboards, alerts to Telegram and a [runbook](docs/runbook.md)
+
+> **Status:** complete except for a public deployment. There is no real money: the payment gateway is a mock. Changes since `v0.1.0` are in the [changelog](CHANGELOG.md).
+
+<details>
+<summary>Screenshots</summary>
 
 | Home | Transfer | History |
 | --- | --- | --- |
 | <img src="docs/images/home.jpg" width="250" alt="Home screen with the balance and links to transfer, top up and history"> | <img src="docs/images/transfer.jpg" width="250" alt="Confirmation of a transfer with the recipient's masked name, amount, note and PIN field"> | <img src="docs/images/history.jpg" width="250" alt="Transaction history with filters for type, status and dates"> |
 
+</details>
+
+<br clear="both">
+
 ## Features
 
-**MVP**
+- Register and log in with short-lived access tokens and rotating refresh tokens. A stolen refresh token that is used again ends all sessions
+- Transfer by phone number, confirmed with a PIN. Limits per transfer and per day. 5 wrong PINs lock it for 15 minutes
+- Top up through a mock payment gateway with an HMAC-signed callback. Unpaid top-ups expire
+- Transaction history with filters and pages
+- An email to everyone who receives money
+- Admins can lock and unlock wallets through the API. Logins, PIN changes and locks are in an audit log that the application cannot change
+- Rate limits per user and per IP address
 
-- Register, log in and refresh tokens (JWT)
-- Transaction PIN, locked for 15 minutes after 5 failed attempts
-- Top up through a mock payment gateway with an HMAC-signed callback
-- Transfer between wallets by phone number, with per-transaction and daily limits
-- Transaction history with filters and pagination
+## Architecture
 
-**Since the MVP:** rate limits per user and per IP address, shared through Redis; an insert-only audit log for logins and PIN changes; admins can lock and unlock wallets through the API; an email to everyone who receives money, sent through RabbitMQ; unpaid top-ups expire; a nightly reconciliation compares every balance with the ledger.
+A modular monolith ([ADR 0001](docs/adr/0001-modular-monolith.md)): one application with separate modules, so that money moves in one database transaction.
+
+```mermaid
+flowchart LR
+    browser([Browser]) --> caddy[Caddy<br/>HTTPS, React app]
+    gateway[Mock payment gateway] -->|signed callback| caddy
+    caddy --> app[Spring Boot<br/>auth, wallet, transfer,<br/>payment, ledger, ...]
+    app --> pg[(PostgreSQL<br/>wallets, ledger, outbox)]
+    app --> redis[(Redis<br/>idempotency, rate limits)]
+    app <-->|events| mq[[RabbitMQ]]
+    app --> mail[Mail server]
+    prometheus[Prometheus] --> app
+    prometheus --> alerts[Alertmanager] --> telegram([Telegram])
+    grafana[Grafana] --> prometheus
+```
+
+What happens when a user sends money:
+
+1. Redis checks the `Idempotency-Key`. A repeated request gets the first answer again.
+2. The PIN and the recipient are checked before any wallet is locked.
+3. In one database transaction: lock both wallets, check balance and daily limit, write the transaction, two ledger entries, both balances and an event.
+4. After the commit, the event goes to RabbitMQ, and the recipient gets an email.
 
 ## Engineering highlights
 
 | Problem | Approach |
 | --- | --- |
-| Two transfers drain the same wallet at the same time | Pessimistic row locks (`SELECT ... FOR UPDATE`) taken in ascending wallet id order to avoid deadlocks, plus `CHECK (balance >= 0)` in the database |
-| A client retries a request after a timeout | `Idempotency-Key` header tracked in Redis, backed by a unique constraint in PostgreSQL |
-| Proving where every balance change came from | Double-entry ledger: each successful transaction writes entries that sum to zero |
-| Rounding errors in money | Amounts stored as `BIGINT` in VND, never floating point |
-| Losing events between the database commit and the message broker | Transactional outbox: events are saved with the money, then published with confirms ([ADR 0004](docs/adr/0004-outbox-pattern.md)) |
+| Two transfers use the same balance at the same time | Row locks (`SELECT ... FOR UPDATE`), always in the order of the wallet id to avoid deadlocks, plus `CHECK (balance >= 0)` in the database ([ADR 0003](docs/adr/0003-pessimistic-locking-for-transfers.md)) |
+| A client repeats a request after a timeout | `Idempotency-Key` in Redis, backed by a unique constraint in PostgreSQL. It also works while Redis is down ([ADR 0007](docs/adr/0007-redis-idempotency-with-database-fallback.md)) |
+| Proving where every balance comes from | Double-entry ledger: the entries of each transaction sum to zero. A nightly job compares it with all balances |
+| Rounding errors | Amounts are `BIGINT` in VND, never floating point ([ADR 0002](docs/adr/0002-money-as-bigint.md)) |
+| Losing events between the database and the message broker | Transactional outbox: the event is saved together with the money and published with confirms. The consumer handles each one once ([ADR 0004](docs/adr/0004-outbox-pattern.md)) |
+| A 6-digit PIN is easy to guess if the database is stolen | The hash also needs a secret key that is not in the database. This allowed a cheaper BCrypt, and made transfers fast enough ([ADR 0010](docs/adr/0010-secret-key-for-pin-hashes.md)) |
+| A bug in the application could change old records | The application uses a database user that can only add to the ledger and the audit log ([ADR 0009](docs/adr/0009-restricted-database-user.md)) |
 
 ## Tech stack
 
 Java 21 · Spring Boot 4.2 · Spring Security · Spring Data JPA · PostgreSQL 17 · Flyway · Redis 8 · RabbitMQ 4 · JUnit 5 · Testcontainers · Docker Compose · GitHub Actions
+
+Operations: Caddy · Prometheus · Alertmanager · Grafana · k6
 
 Frontend: React 19 · TypeScript · Vite · React Router · Vitest
 
@@ -67,7 +110,8 @@ Flyway applies the database migrations when the application starts.
 3. Set a PIN ("Đặt mã PIN"), then choose "Chuyển tiền" (transfer) and send money to the second user's phone number.
 4. "Lịch sử giao dịch" (history) shows both transactions.
 
-### Locking a wallet as an admin
+<details>
+<summary>Locking a wallet as an admin</summary>
 
 There is no screen for admins yet, and no way to become one through the API. Register a user for the admin, for example `admin@example.com`, and change the role in the local database:
 
@@ -90,6 +134,8 @@ docker compose exec postgres psql -U wallet -d wallet -c "SELECT w.id, u.email, 
 ```bash
 curl -s -X PATCH http://localhost:8080/api/v1/admin/wallets/<wallet id>/status -H 'Authorization: Bearer <access token>' -H 'Content-Type: application/json' -d '{"status": "LOCKED", "reason": "Reported as stolen"}'
 ```
+
+</details>
 
 ### Running the tests
 
@@ -121,6 +167,7 @@ mini-wallet/
 ├── backend/              Spring Boot application
 ├── frontend/             React application
 ├── deploy/               The whole application on one server, with Caddy
+├── load-test/            k6 load tests
 ├── docs/                 Requirements, design documents and ADRs
 ├── CHANGELOG.md          What changed in each release
 ├── docker-compose.yml    PostgreSQL, Redis, RabbitMQ and Mailpit for local development
@@ -140,6 +187,13 @@ The design documents are written in Vietnamese; newer documents are in English.
 - [Performance notes](docs/performance.md)
 - [Security review (OWASP Top 10)](docs/security.md)
 - [Changelog](CHANGELOG.md)
+
+## What is missing
+
+- A public deployment with backups. The images and the configuration are ready
+- Email addresses and phone numbers are not verified
+- There is no screen for admins, and refunds are done by hand
+- "Forgot password" and "forgot PIN"
 
 ## Conventions
 
