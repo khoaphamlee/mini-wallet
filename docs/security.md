@@ -37,9 +37,9 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 
 ## A04 Cryptographic Failures
 
-- **Protection:** passwords and PINs are hashed with BCrypt. Refresh tokens are 256 random bits, and only their hash is stored. JWTs are signed with HS256, and the application refuses a key shorter than 32 bytes. Signatures of callbacks are compared in constant time.
-- **Shown by:** `RegistrationApiTests`, `UserPinTests`, `RefreshTokenServiceTests`, `JwtProperties`, `MockGatewaySigner`.
-- **Open risks:** a PIN has only 6 digits. Whoever steals the database can try all of them against a hash; BCrypt only makes it slower. HTTPS is switched on by the domain name in `deploy/.env` (#75 puts it on a server).
+- **Protection:** passwords and PINs are hashed with BCrypt. PIN hashes also need a secret key that is not in the database, because 6 digits are quickly guessed ([ADR 0010](adr/0010-secret-key-for-pin-hashes.md)). Refresh tokens are 256 random bits, and only their hash is stored. JWTs are signed with HS256, and the application refuses a key shorter than 32 bytes. Signatures of callbacks are compared in constant time.
+- **Shown by:** `RegistrationApiTests`, `UserPinTests`, `PinHasherTests`, `RefreshTokenServiceTests`, `JwtProperties`, `MockGatewaySigner`.
+- **Open risks:** a PIN hash from before the key is replaced when its user enters the PIN the next time, and is weak until then. The key is on the same server as the application. HTTPS is switched on by the domain name in `deploy/.env` (#75 puts it on a server).
 
 ## A05 Injection
 

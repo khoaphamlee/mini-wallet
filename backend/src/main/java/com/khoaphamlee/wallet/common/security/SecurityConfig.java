@@ -97,7 +97,7 @@ public class SecurityConfig {
         return source;
     }
 
-    /** BCrypt with the default cost of 10, for passwords and PINs. */
+    /** BCrypt with the default cost of 10, for passwords. PINs have their own class, PinHasher. */
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

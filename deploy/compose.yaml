@@ -58,6 +58,7 @@ services:
       MAIL_STARTTLS_REQUIRED: "false"
       MAIL_FROM: no-reply@mini-wallet.local
       JWT_SECRET: ${JWT_SECRET:?}
+      PIN_KEY: ${PIN_KEY:?}
       CORS_ALLOWED_ORIGINS: ${PUBLIC_URL:?}
       MOCK_GATEWAY_BASE_URL: ${PUBLIC_URL:?}
       MOCK_GATEWAY_SECRET: ${MOCK_GATEWAY_SECRET:?}

@@ -35,6 +35,8 @@ APP_DB_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
 RABBITMQ_PASSWORD=$(secret)
 JWT_SECRET=$(secret)
+# Part of every PIN hash. If it is lost or changed, no PIN works any more.
+PIN_KEY=$(secret)
 MOCK_GATEWAY_SECRET=$(secret)
 
 # Login for /mail/. The user is "demo".

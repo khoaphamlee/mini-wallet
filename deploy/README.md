@@ -66,6 +66,12 @@ If nothing arrives, `docker compose logs alertmanager` shows the answer of Teleg
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Where alerts go, set by `setup-telegram.sh`. Empty: alerts are only shown in Grafana |
 | Others | Passwords and keys, created by `create-env.sh` |
 
-A `.env` from before the monitoring needs a new line `GRAFANA_PASSWORD=` with a password of your choice.
+An older `.env` needs new lines: `GRAFANA_PASSWORD=` with a password of your choice, and `PIN_KEY=` with the output of `openssl rand -hex 32`.
+
+**Never change `PIN_KEY`, and keep a copy outside the server.** It is part of every PIN hash. If it is lost, no PIN works any more: every transfer answers 500, and the log says "was hashed with another app.pin.key". The only way out is to delete all PINs, so that the users set new ones:
+
+```bash
+docker compose exec postgres psql -U wallet_owner -d wallet -c "UPDATE users SET pin_hash = NULL, pin_failed_attempts = 0, pin_locked_until = NULL"
+```
 
 PostgreSQL and RabbitMQ keep the passwords of their first start. Changing one in `.env` later is not enough: change it in the database too.

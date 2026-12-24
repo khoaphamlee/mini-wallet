@@ -35,7 +35,7 @@ wallets 1 ── n  transactions            (qua from_wallet_id, to_wallet_id)
 | phone | VARCHAR(15) | NOT NULL, UNIQUE | Chuẩn hóa về dạng `+84...` |
 | full_name | VARCHAR(100) | NOT NULL | |
 | password_hash | VARCHAR(100) | NOT NULL | BCrypt |
-| pin_hash | VARCHAR(100) | NULL | NULL = chưa đặt PIN |
+| pin_hash | VARCHAR(100) | NULL | `<mã khóa>:<BCrypt>` (ADR 0010). Dạng cũ chỉ có BCrypt. NULL = chưa đặt PIN |
 | pin_failed_attempts | SMALLINT | NOT NULL, DEFAULT 0 | Số lần sai liên tiếp. Về 0 khi nhập đúng, đếm lại từ 1 nếu sai sau khi hết khóa |
 | pin_locked_until | TIMESTAMPTZ | NULL | Khóa PIN đến thời điểm này. Giá trị trong quá khứ nghĩa là đã hết khóa |
 | role | VARCHAR(20) | NOT NULL, CHECK IN (`CUSTOMER`, `ADMIN`) | |

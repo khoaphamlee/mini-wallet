@@ -23,5 +23,6 @@
 | [0007](adr/0007-redis-idempotency-with-database-fallback.md) | Idempotency trên Redis, vẫn chạy khi Redis sập nhờ ràng buộc trong PostgreSQL (viết bằng tiếng Anh) |
 | [0008](adr/0008-rate-limits-in-redis.md) | Rate limit bằng Bucket4j trên Redis, cho qua khi Redis sập (viết bằng tiếng Anh) |
 | [0009](adr/0009-restricted-database-user.md) | Ứng dụng dùng user database bị giới hạn quyền, giữ audit log 12 tháng (viết bằng tiếng Anh) |
+| [0010](adr/0010-secret-key-for-pin-hashes.md) | Băm PIN kèm khóa bí mật nằm ngoài database (viết bằng tiếng Anh) |
 
 ADR mới: chép [adr/template.md](adr/template.md), đánh số tiếp theo. ADR đã chấp nhận thì không sửa nội dung; muốn đổi quyết định thì viết ADR mới và đánh dấu ADR cũ là "Bị thay thế bởi ADR xxxx".
