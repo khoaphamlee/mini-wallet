@@ -63,7 +63,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
   - [x] [#71] Metrics and JSON logs (NFR-8) (PR #78)
   - [x] [#72] Separate database users and audit log retention (PR #79)
   - [x] [#73] Production Compose file with Caddy and HTTPS (PR #80)
-  - [ ] [#74] Prometheus, Grafana and alerts
+  - [ ] [#74] Prometheus, Grafana and alerts: done except for a real message in Telegram, which needs the user's bot (`deploy/README.md`)
   - [ ] [#75] Deploy to a VPS with automatic rollback (on hold)
   - [ ] [#76] Nightly database backups with a tested restore (on hold)
 
@@ -118,6 +118,15 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - Write the status in the SQL of the outbox metrics, not as a parameter: with a parameter PostgreSQL cannot use a partial index in a generic plan.
 - `@ProductionTest` starts a real Tomcat with `application-prod.yaml`. It switches JSON logs off, because the log format belongs to the whole JVM. A new `${VARIABLE}` in that file must be added there.
 - The deployment uses `/actuator/health/readiness` (PostgreSQL only), because `/actuator/health` is 503 while Redis is down.
+
+**Monitoring (#74)**
+
+- Alert rules live in Prometheus and not in Grafana, because `promtool` can test them. Every new rule needs a case in `alerts_test.yml`. Pull requests run these tests.
+- The smoke test compares every metric name in the rules and the dashboard with what Prometheus knows. A wrong name causes no error, only an alert that never fires.
+- `increase()` does not see the first error 500, because Spring creates that counter with the first error. `ServerErrors` handles this with `unless ... offset`.
+- Alertmanager cannot read environment variables. `start.sh` writes the Telegram settings into files in memory, and sends nothing if they are empty.
+- Grafana keeps nothing on disk. Its dashboard and data sources come from Git.
+- CI uses ports 8088 and 8443, because port 443 was in use on the machines of GitHub on 2026-12-24.
 
 **Docker images (#70)**
 
@@ -336,7 +345,7 @@ These are settled and already in the code, but not written in `docs/` (or only p
 ## Next steps
 
 1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
-2. #74: Prometheus, Grafana and alerts. Alerts go to Telegram.
+2. #74: the user creates a Telegram bot and sends a test alert (`deploy/README.md`). Then close #74 and #55.
 3. Test coverage of at least 70% with JaCoCo in CI (NFR-9). No issue yet.
 4. The part of week 12 that needs no server: k6 on a developer machine, README, demo GIF, runbook. No issues yet. Try k6 early: every transfer compares the PIN with BCrypt, so 200 transfers per second (NFR-3) need a lot of CPU.
 5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

@@ -6,7 +6,7 @@ An e-wallet, with a Spring Boot API and a React web app, that keeps every balanc
 
 It is a portfolio project built the way a production team would build it: requirements and design documents first, architecture decision records, migrations, automated tests and CI on every pull request.
 
-> **Status:** the MVP ([`v0.1.0`](CHANGELOG.md)) is complete and runs locally. Security hardening, events and reconciliation are done since then. Next: deployment and monitoring.
+> **Status:** the MVP ([`v0.1.0`](CHANGELOG.md)) is complete and runs locally. Security hardening, events and reconciliation are done since then. Monitoring too. Next: load test and deployment.
 
 | Home | Transfer | History |
 | --- | --- | --- |

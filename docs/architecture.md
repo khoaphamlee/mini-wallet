@@ -262,6 +262,8 @@ Một `@RestControllerAdvice` duy nhất trong `common` map exception sang bản
 
 Chỉ đếm sau khi transaction đã commit, nên số liệu không tính việc đã rollback.
 
+**Giám sát và cảnh báo.** Prometheus đọc metrics mỗi 15 giây, giữ tối đa 30 ngày hoặc 1 GB. Grafana có một dashboard, xem ở `/grafana/`, có đăng nhập. Luật cảnh báo nằm ở `deploy/monitoring/prometheus/alerts.yml`, có test đi kèm; danh sách ở [`deploy/README.md`](../deploy/README.md). Alertmanager gộp các cảnh báo cùng loại rồi gửi Telegram; mức `critical` nhắc lại mỗi giờ, mức `warning` nhắc lại mỗi 12 giờ. Backend sập thì chỉ gửi cảnh báo đó, không gửi các cảnh báo còn lại. Tất cả chạy trên cùng một máy, nên cả máy sập thì không ai được báo.
+
 **Health check.** Deploy dùng `/actuator/health/readiness`: báo lỗi khi mất PostgreSQL, vì lúc đó không làm được gì. Không xét Redis, vì chuyển tiền vẫn chạy khi Redis sập (ADR 0007).
 
 ## 9. Job nền
@@ -293,9 +295,10 @@ flowchart LR
     health -->|DOWN| rollback[Quay về image trước]
 ```
 
-Trên VPS, `deploy/compose.yaml` gồm: `caddy` (kèm sẵn file tĩnh của frontend), `backend`, `postgres`, `redis`, `rabbitmq`, `mailpit`; `prometheus` và `grafana` thêm sau (#74). Chỉ `caddy` mở cổng 80 và 443 ra ngoài. Cách chạy: [`deploy/README.md`](../deploy/README.md).
+Trên VPS, `deploy/compose.yaml` gồm: `caddy` (kèm sẵn file tĩnh của frontend), `backend`, `postgres`, `redis`, `rabbitmq`, `mailpit`, `prometheus`, `alertmanager`, `grafana`. Chỉ `caddy` mở cổng 80 và 443 ra ngoài. Cách chạy: [`deploy/README.md`](../deploy/README.md).
 
 - `caddy` và `backend` ở mạng `web`. PostgreSQL, Redis và RabbitMQ ở mạng `data`, là mạng nội bộ: không vào được từ ngoài, và cũng không gọi ra ngoài được.
+- Prometheus và Alertmanager không có đăng nhập, nên ở mạng nội bộ `monitoring`, chỉ Grafana và backend cùng mạng này. Alertmanager ở thêm mạng `web` để gọi được Telegram. Vì vậy `caddy` và `mailpit` cũng thấy Alertmanager, nhưng `caddy` không chuyển request nào tới đó.
 - Container không chạy bằng quyền root (trừ lúc PostgreSQL, Redis, RabbitMQ khởi động), file hệ thống của `caddy` và `backend` chỉ đọc, và mọi container đều có giới hạn RAM.
 - Bản demo **không gửi email thật**. Địa chỉ email chưa được xác minh, nên ai cũng có thể đăng ký bằng email của người khác và dùng app để gửi thư rác. Mọi email vào Mailpit, xem ở `/mail/`, có mật khẩu.
 - CI dựng cả hệ thống này và kiểm tra từ bên ngoài bằng `deploy/smoke_test.py` trước mỗi lần merge.

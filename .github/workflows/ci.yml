@@ -111,6 +111,12 @@ jobs:
           printf 'IMAGE_TAG=ci\nHTTPS_PORT=8443\n' >> .env
           docker compose up -d --no-build --wait
 
+      - name: Test the alert rules
+        working-directory: deploy
+        run: |
+          docker compose exec -T -e TMPDIR=/prometheus prometheus promtool test rules /etc/prometheus/alerts_test.yml
+          docker compose exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+
       - name: Check it from outside
         working-directory: deploy
         run: python3 smoke_test.py

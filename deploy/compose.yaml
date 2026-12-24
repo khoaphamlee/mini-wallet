@@ -65,7 +65,7 @@ services:
       - /tmp
     read_only: true
     cap_drop: [ALL]
-    networks: [web, data]
+    networks: [web, data, monitoring]
     mem_limit: 1g
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8081/actuator/health/readiness"]
@@ -151,13 +151,106 @@ services:
     networks: [web]
     mem_limit: 128m
 
+  # Has no login, so only Grafana can reach it.
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    read_only: true
+    cap_drop: [ALL]
+    networks: [monitoring]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_interval: 1s
+      start_period: 30s
+
+  # Sends the alerts of Prometheus to Telegram. Also has no login.
+  alertmanager:
+    <<: *defaults
+    image: prom/alertmanager:v0.35.1
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      GRAFANA_URL: ${PUBLIC_URL:?}/grafana/
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      # Remembers which alerts were already sent or silenced.
+      - alertmanager-data:/alertmanager
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    # "web" is the way out to Telegram.
+    networks: [web, monitoring]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9093/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_interval: 1s
+      start_period: 30s
+
+  # At /grafana/ with the user "admin". Keeps nothing on disk: the dashboard comes from Git, and a new
+  # GRAFANA_PASSWORD works after a restart.
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL:?}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/mini-wallet.json
+      # Nothing is sent to or downloaded from Grafana Labs.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      # The rules live in Prometheus, where they have tests.
+      GF_UNIFIED_ALERTING_EXECUTE_ALERTS: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    tmpfs:
+      - /tmp
+      - /var/lib/grafana:uid=472,gid=0,mode=0700
+    read_only: true
+    cap_drop: [ALL]
+    networks: [web, monitoring]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_interval: 1s
+      start_period: 60s
+
 networks:
   web:
   # No way in from outside and no way out.
   data:
+    internal: true
+  # For services without a login. The backend is here for its metrics on port 8081.
+  monitoring:
     internal: true
 
 volumes:
   caddy-data:
   postgres-data:
   rabbitmq-data:
+  prometheus-data:
+  alertmanager-data:

@@ -68,8 +68,9 @@ The application checked against the [OWASP Top 10:2025](https://owasp.org/Top10/
 ## A09 Security Logging and Alerting Failures
 
 - **Protection:** logins, failed logins, reused refresh tokens, PIN changes, locked PINs and locked wallets are in `audit_logs`, where a trigger refuses changes. Every log line has the trace id that the client gets. Passwords, PINs, tokens and hashes are not logged (NFR-5).
-- **Shown by:** `AuditLogTests`, `SecretsInLogsTests`.
-- **Open risks:** these events are counted for Prometheus, but nobody is alerted yet (#74). Requests refused by a rate limit are not in the audit log.
+- **Alerts:** many failed logins, several locked PINs, a reused refresh token, errors 500 and differences found by the reconciliation are sent to Telegram, without any user data. The dashboard needs a login.
+- **Shown by:** `AuditLogTests`, `SecretsInLogsTests`, `deploy/monitoring/prometheus/alerts_test.yml`, `deploy/smoke_test.py`.
+- **Open risks:** the monitoring runs on the same server as the application, so nobody is alerted if the whole server is down. Requests refused by a rate limit are not in the audit log.
 
 ## A10 Mishandling of Exceptional Conditions
 

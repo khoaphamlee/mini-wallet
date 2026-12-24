@@ -1,0 +1,99 @@
+# Tested by alerts_test.yml. Every alert must be something a person has to look at.
+#   critical: money or the whole application. Repeated every hour.
+#   warning:  look at it today. Repeated twice a day.
+groups:
+  - name: application
+    rules:
+      - alert: ApplicationDown
+        expr: up{job="backend"} == 0
+        # A normal restart takes less.
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: The backend does not answer
+          description: Prometheus could not read its metrics for 2 minutes. See docker compose ps and docker compose logs backend.
+
+      - alert: ServerErrors
+        # The counter of an error only appears with the first error, and increase() does not see a value
+        # that was there from the beginning. So a new counter counts with its whole value.
+        expr: |
+          sum(
+            (
+              http_server_requests_seconds_count{job="backend", status="500"}
+                unless http_server_requests_seconds_count{job="backend", status="500"} offset 5m
+            )
+            or increase(http_server_requests_seconds_count{job="backend", status="500"}[5m])
+          ) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Requests failed with an unexpected error
+          description: 'About {{ $value | printf "%.0f" }} answers with status 500 in 5 minutes. Search the logs for "Unexpected error".'
+
+  - name: security
+    rules:
+      - alert: ManyFailedLogins
+        # One IP address can try 5 times per minute, so 50 times in this window.
+        expr: sum(increase(wallet_audit_events_total{action="LOGIN_FAILED"}[10m])) > 20
+        labels:
+          severity: warning
+        annotations:
+          summary: Somebody may be guessing passwords
+          description: 'About {{ $value | printf "%.0f" }} failed logins in 10 minutes. The addresses are in audit_logs.'
+
+      - alert: PinsLocked
+        # One locked PIN is somebody who forgot it. Several in an hour are not.
+        expr: sum(increase(wallet_audit_events_total{action="PIN_LOCKED"}[1h])) > 2.5
+        labels:
+          severity: warning
+        annotations:
+          summary: Several PINs were locked
+          description: 'About {{ $value | printf "%.0f" }} PINs were locked in one hour after 5 wrong attempts each. See audit_logs.'
+
+      - alert: RefreshTokenReused
+        expr: sum(increase(wallet_audit_events_total{action="REFRESH_TOKEN_REUSED"}[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: An old refresh token was used again
+          description: The token may be stolen. All sessions of this user were ended. See audit_logs.
+
+  - name: money
+    rules:
+      - alert: ReconciliationMismatch
+        expr: wallet_reconciliation_mismatches > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Balances and ledger do not match
+          description: 'The last reconciliation found {{ $value }} differences. Search the logs for "Reconciliation". Correct nothing before the cause is known.'
+
+  - name: events
+    rules:
+      - alert: EventsWaiting
+        # Normally an event waits for about 2 seconds.
+        expr: wallet_outbox_oldest_waiting_seconds > 300
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Events are not sent to RabbitMQ
+          description: 'The oldest event has been waiting for {{ $value | humanizeDuration }}. Nothing is lost, but no emails are sent. Is RabbitMQ running?'
+
+      - alert: EventsFailed
+        expr: wallet_outbox_events{status="FAILED"} > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: RabbitMQ refused events
+          description: '{{ $value }} events were given up after several attempts. Find the cause, then set their status in outbox_events to NEW and attempts to 0.'
+
+      - alert: EmailsFailing
+        # 4 attempts are one email that was given up.
+        expr: sum(increase(wallet_emails_total{result="FAILED"}[15m])) > 3.5
+        labels:
+          severity: warning
+        annotations:
+          summary: Emails cannot be sent
+          description: Messages end up in the queue notification.money-received.dead. Is the mail server running?
