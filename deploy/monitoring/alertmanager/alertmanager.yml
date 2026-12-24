@@ -1,0 +1,29 @@
+# start.sh changes the receiver to "nobody" if Telegram is not set up.
+route:
+  receiver: telegram
+  group_by: [alertname]
+  # Collect alerts that start together into one message.
+  group_wait: 15s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: [severity="critical"]
+      repeat_interval: 1h
+
+# Without a backend its other alerts say nothing new.
+inhibit_rules:
+  - source_matchers: [alertname="ApplicationDown"]
+    target_matchers: [alertname!="ApplicationDown"]
+
+templates:
+  - /etc/alertmanager/telegram.tmpl
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /tmp/bot-token
+        chat_id_file: /tmp/chat-id
+        parse_mode: HTML
+        message: '{{ template "wallet.telegram" . }}'
+  # Alerts are still shown in Grafana.
+  - name: nobody

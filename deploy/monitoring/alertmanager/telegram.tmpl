@@ -1,0 +1,12 @@
+{{ define "wallet.telegram" -}}
+{{ range .Alerts -}}
+{{ if eq .Status "resolved" }}✅ <b>No longer firing: {{ .Labels.alertname }}</b>
+{{ .Annotations.summary }}
+{{ else }}{{ if eq .Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} <b>{{ .Labels.alertname }}</b>
+{{ .Annotations.summary }}
+
+{{ .Annotations.description }}
+{{ end }}
+{{ end -}}
+{{ .ExternalURL }}
+{{- end }}

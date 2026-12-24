@@ -14,6 +14,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - Docker images for the backend and the frontend, published to GitHub Container Registry after every merge to `main`
 - `deploy/compose.yaml` runs the whole application behind Caddy, with HTTPS as soon as there is a domain. Emails of the demo go to Mailpit at `/mail/`
 - Metrics for Prometheus on their own port in production: transfers, top-ups, security events, waiting events and emails. Logs in production are JSON with the trace id and the user id
+- Monitoring with Prometheus and Grafana at `/grafana/`, and alerts to Telegram, for example when the application is down, a request fails with 500 or balances do not match the ledger. An existing `deploy/.env` needs `GRAFANA_PASSWORD`
 - A reused refresh token is written to the audit log
 - Nightly reconciliation at 02:00 Vietnam time: compares balances, transactions and the ledger, and logs every difference as `ERROR`
 

@@ -39,5 +39,12 @@ MOCK_GATEWAY_SECRET=$(secret)
 
 # Login for /mail/. The user is "demo".
 MAILPIT_PASSWORD=$(openssl rand -hex 12)
+
+# Login for /grafana/. The user is "admin".
+GRAFANA_PASSWORD=$(openssl rand -hex 12)
+
+# Alerts to Telegram, see README.md. Without them the alerts are only shown in Grafana.
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 END
 echo "Created deploy/.env for $url"

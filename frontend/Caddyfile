@@ -16,7 +16,11 @@
 		X-Frame-Options DENY
 		Referrer-Policy same-origin
 	}
-	# Only with HTTPS: browsers then refuse plain HTTP for a year.
+	import hsts
+}
+
+# Only with HTTPS: browsers then refuse plain HTTP for a year.
+(hsts) {
 	@https protocol https
 	header @https Strict-Transport-Security "max-age=31536000"
 }
@@ -29,6 +33,13 @@
 	@mail path /mail /mail/*
 	handle @mail {
 		reverse_proxy mailpit:8025
+	}
+
+	# Dashboards, with their own login. Grafana needs scripts that the policy of the frontend forbids.
+	redir /grafana /grafana/ permanent
+	handle /grafana/* {
+		import hsts
+		reverse_proxy grafana:3000
 	}
 
 	# Caddy replaces X-Forwarded-For by default, so a client cannot invent its address (rate limits).

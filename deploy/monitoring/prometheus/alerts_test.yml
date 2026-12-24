@@ -1,0 +1,104 @@
+# Run by CI: promtool test rules alerts_test.yml
+# '0x9 1x30' means: ten times 0, then thirty-one times 1, one value per interval.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: a restart is no alert, an outage is
+    interval: 15s
+    input_series:
+      - series: up{job="backend", instance="backend:8081"}
+        values: 1x10 0x4 1x10 0x20
+    alert_rule_test:
+      - eval_time: 3m45s # down since 2m45s
+        alertname: ApplicationDown
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: ApplicationDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: backend, instance: "backend:8081"}
+            exp_annotations:
+              summary: The backend does not answer
+              description: Prometheus could not read its metrics for 2 minutes. See docker compose ps and docker compose logs backend.
+
+  - name: the very first error 500 is found, and the alert ends
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{job="backend", status="500", uri="/api/v1/transfers"}
+        values: _x20 1x60
+      - series: http_server_requests_seconds_count{job="backend", status="503", uri="/api/v1/transfers"}
+        values: 0+1x80
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServerErrors
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ServerErrors
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Requests failed with an unexpected error
+              description: 'About 1 answers with status 500 in 5 minutes. Search the logs for "Unexpected error".'
+      - eval_time: 12m
+        alertname: ServerErrors
+        exp_alerts: []
+
+  - name: a later error 500 is found too
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{job="backend", status="500", uri="/api/v1/transfers"}
+        values: 3x60 4x40
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ServerErrors", alertstate="firing"}) or vector(0)
+        eval_time: 14m
+        exp_samples: [{value: 0}]
+      - expr: count(ALERTS{alertname="ServerErrors", alertstate="firing"}) or vector(0)
+        eval_time: 16m
+        exp_samples: [{value: 1}]
+
+  - name: one security event is not many
+    interval: 15s
+    input_series:
+      - series: wallet_audit_events_total{action="LOGIN_FAILED"}
+        values: 0x3 10x60 40x20
+      - series: wallet_audit_events_total{action="PIN_LOCKED"}
+        values: 0x3 2x60 3x20
+      - series: wallet_audit_events_total{action="REFRESH_TOKEN_REUSED"}
+        values: 0x63 1x20
+    promql_expr_test:
+      - expr: count(ALERTS{alertstate="firing"}) or vector(0)
+        eval_time: 10m
+        exp_samples: [{value: 0}]
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 18m
+        exp_samples:
+          - {labels: '{alertname="ManyFailedLogins"}', value: 1}
+          - {labels: '{alertname="PinsLocked"}', value: 1}
+          - {labels: '{alertname="RefreshTokenReused"}', value: 1}
+
+  - name: money and events
+    interval: 15s
+    input_series:
+      - series: wallet_reconciliation_mismatches
+        values: 0x20 2x20
+      - series: wallet_outbox_oldest_waiting_seconds
+        values: 2x20 400x20
+      - series: wallet_outbox_events{status="FAILED"}
+        values: 0x20 1x20
+      - series: wallet_outbox_events{status="NEW"}
+        values: 50x40
+      - series: wallet_emails_total{result="FAILED"}
+        values: 0x4 2x15 4x20
+    promql_expr_test:
+      - expr: count(ALERTS{alertstate="firing"}) or vector(0)
+        eval_time: 4m
+        exp_samples: [{value: 0}]
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 9m
+        exp_samples:
+          - {labels: '{alertname="ReconciliationMismatch"}', value: 1}
+          - {labels: '{alertname="EventsWaiting"}', value: 1}
+          - {labels: '{alertname="EventsFailed"}', value: 1}
+          - {labels: '{alertname="EmailsFailing"}', value: 1}

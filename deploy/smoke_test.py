@@ -1,12 +1,13 @@
 """Checks the running application from outside, like a user, and how its containers are set up.
 
 Usage: python smoke_test.py (after "docker compose up -d --wait"). Needs only Python and Docker.
-It creates two users and moves money, so never run it on a server with real users.
+It creates three users, moves money and causes an alert, so never run it on a server with real users.
 """
 
 import base64
 import json
 import random
+import re
 import subprocess
 import sys
 import time
@@ -121,6 +122,58 @@ def emails(address):
     check("Bob gets one email", found == 1, f"{found} emails")
 
 
+def grafana(path):
+    credentials = base64.b64encode(f"admin:{ENV['GRAFANA_PASSWORD']}".encode()).decode()
+    status, _, body = call("GET", "/grafana/api" + path, headers={"Authorization": "Basic " + credentials})
+    if status != 200:
+        check(f"Grafana answers {path}", False, f"HTTP {status}: {body[:300]}")
+    return json.loads(body)
+
+
+def eventually(question, seconds):
+    """Asks until the answer is not empty. Prometheus reads the metrics only every 15 seconds."""
+    end = time.monotonic() + seconds
+    while not (answer := question()) and time.monotonic() < end:
+        time.sleep(2)
+    return answer
+
+
+def monitoring():
+    for path in ("/api/search", "/api/datasources/proxy/uid/prometheus/api/v1/query?query=up"):
+        check("Grafana needs a login", call("GET", "/grafana" + path)[0] == 401, path)
+    check("the dashboard exists", grafana("/dashboards/uid/mini-wallet")["dashboard"]["panels"])
+
+    # A name with a mistake would never cause an error, only an empty panel or an alert that never fires.
+    used = set()
+    for file in ("prometheus/alerts.yml", "grafana/dashboards/mini-wallet.json"):
+        text = (HERE / "monitoring" / file).read_text(encoding="utf-8")
+        used |= set(re.findall(r"\b(?:wallet|http|jvm|hikaricp)_\w+", text))
+    prometheus = "/datasources/proxy/uid/prometheus/api/v1"
+    missing = used
+    for _ in range(30):
+        missing = used - set(grafana(prometheus + "/label/__name__/values")["data"])
+        if not missing:
+            break
+        time.sleep(2)
+    check(f"Prometheus knows all {len(used)} metrics of the dashboard and the alerts", used and not missing, missing)
+
+    # On purpose: the same refresh token twice, as if somebody had stolen it.
+    email = f"carol-{uuid.uuid4().hex[:8]}@example.com"
+    phone = "09" + "".join(random.choices("0123456789", k=8))
+    account = {"email": email, "phone": phone, "fullName": "Carol", "password": "Smoke-password-1"}
+    expect("Carol registers", call("POST", "/api/v1/auth/register", account), 201)
+    login = {"email": email, "password": account["password"]}
+    token = {"refreshToken": expect("Carol logs in", call("POST", "/api/v1/auth/login", login), 200)["refreshToken"]}
+    expect("a refresh token works once", call("POST", "/api/v1/auth/refresh", token), 200)
+    expect("a refresh token does not work twice", call("POST", "/api/v1/auth/refresh", token), 401)
+
+    def alert():
+        alerts = grafana("/alertmanager/alertmanager/api/v2/alerts")
+        return "RefreshTokenReused" in [a["labels"]["alertname"] for a in alerts]
+
+    check("the reused token causes an alert", eventually(alert, 90))
+
+
 def protection(password):
     check("metrics are not public", "wallet_transfers_total" not in call("GET", "/actuator/prometheus")[2])
     containers = [json.loads(line) for line in compose("ps", "--format", "json").splitlines()]
@@ -142,5 +195,6 @@ def protection(password):
 frontend()
 receiver, secret = money()
 emails(receiver)
+monitoring()
 protection(secret)
 print("All checks passed")
