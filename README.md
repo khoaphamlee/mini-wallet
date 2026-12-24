@@ -136,6 +136,7 @@ The design documents are written in Vietnamese; newer documents are in English.
 - [Database design](docs/database.md) and [ERD](docs/erd.png)
 - [API specification (OpenAPI)](docs/openapi.yaml)
 - [Architecture decision records](docs/adr/)
+- [Runbook: what to do when something is wrong](docs/runbook.md)
 - [Performance notes](docs/performance.md)
 - [Security review (OWASP Top 10)](docs/security.md)
 - [Changelog](CHANGELOG.md)

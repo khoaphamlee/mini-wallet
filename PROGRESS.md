@@ -69,7 +69,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 ### Not started
 
-- [ ] Week 12 — Measure and polish: README, demo GIF, runbook, tag `v1.0.0`. The k6 load tests are done
+- [ ] Week 12 — Measure and polish: README, demo GIF, tag `v1.0.0`. The k6 load tests and the runbook are done
 
 ## Decisions made during implementation
 
@@ -143,6 +143,8 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - The smoke test compares every metric name in the rules and the dashboard with what Prometheus knows. A wrong name causes no error, only an alert that never fires.
 - `increase()` does not see the first error 500, because Spring creates that counter with the first error. `ServerErrors` handles this with `unless ... offset`.
 - Alertmanager cannot read environment variables. `start.sh` writes the Telegram settings into files in memory, and sends nothing if they are empty.
+- Every alert needs a section with its name in `docs/runbook.md`. The smoke test checks that, and the messages link to it.
+- #75: an automatic rollback must never go back to before `a2506dd`, because older versions lock correct PINs. The published images are only for `amd64`, so an ARM server cannot run them.
 - Grafana keeps nothing on disk. Its dashboard and data sources come from Git.
 - CI uses ports 8088 and 8443, because port 443 was in use on the machines of GitHub on 2026-12-24.
 
@@ -364,5 +366,5 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
 2. #74: the user creates a Telegram bot and runs `deploy/setup-telegram.sh`, which sends a test alert. Then close #74 and #55.
-3. The rest of week 12 that needs no server: README, demo GIF, runbook. No issues yet.
+3. The rest of week 12 that needs no server: README, demo GIF. No issues yet.
 4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
