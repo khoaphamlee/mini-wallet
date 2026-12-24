@@ -36,7 +36,7 @@ The dashboard is at `/grafana/`, with the user `admin` and the `GRAFANA_PASSWORD
 | `EventsFailed` | An event was given up |
 | `EmailsFailing` | 4 or more failed attempts to send an email in 15 minutes |
 
-These alerts run on the same server. If the whole server is down, nobody is told.
+What to do about each of them is in the [runbook](../docs/runbook.md). These alerts run on the same server. If the whole server is down, nobody is told.
 
 ### Alerts to Telegram
 

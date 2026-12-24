@@ -143,6 +143,11 @@ def monitoring():
         check("Grafana needs a login", call("GET", "/grafana" + path)[0] == 401, path)
     check("the dashboard exists", grafana("/dashboards/uid/mini-wallet")["dashboard"]["panels"])
 
+    names = re.findall(r"- alert: (\w+)", (HERE / "monitoring/prometheus/alerts.yml").read_text(encoding="utf-8"))
+    runbook = (HERE.parent / "docs/runbook.md").read_text(encoding="utf-8").splitlines()
+    missing = [name for name in names if f"### {name}" not in runbook]
+    check(f"the runbook explains all {len(names)} alerts", names and not missing, missing)
+
     # A name with a mistake would never cause an error, only an empty panel or an alert that never fires.
     used = set()
     for file in ("prometheus/alerts.yml", "grafana/dashboards/mini-wallet.json"):
