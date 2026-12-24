@@ -41,7 +41,7 @@ docker compose exec postgres psql -U wallet_owner -d wallet
 | Redis | Nothing is lost. Requests with a limit take 1 to 2 seconds longer, and there are no rate limits | Works by itself |
 | RabbitMQ | No emails. Transfers work | Waiting events are sent within seconds |
 | Mail server | No emails. Transfers work | Emails that were given up must be sent again: [EmailsFailing](#emailsfailing) |
-| PostgreSQL | Nothing works. Requests fail with 500, most of them after 30 seconds | Works by itself within about 10 seconds |
+| PostgreSQL | Nothing works. Requests fail with 503 after 5 seconds | Works by itself within about 10 seconds |
 | Backend | Nothing works, the page still loads | |
 
 Start a stopped service with `docker compose start <service>`.
@@ -50,9 +50,10 @@ Start a stopped service with `docker compose start <service>`.
 
 ### ApplicationDown
 
-The backend has not answered for 2 minutes.
+The backend has not answered for 2 minutes, or PostgreSQL is down: without it the metrics cannot be read either.
 
-1. Is it running, and was it stopped because it used too much memory? The second command prints `true` in that case.
+1. Is PostgreSQL running? See [NoDatabaseConnection](#nodatabaseconnection).
+2. Is the backend running, and was it stopped because it used too much memory? The second command prints `true` in that case.
 
 ```bash
 docker compose ps -a backend
@@ -62,18 +63,45 @@ docker compose ps -a backend
 docker inspect --format '{{.State.OOMKilled}} restarts={{.RestartCount}}' $(docker compose ps -aq backend)
 ```
 
-2. If it does not start, the last lines of its log say why. Often it is a missing setting, or PostgreSQL is not running.
+3. If it does not start, the last lines of its log say why. Often it is a missing setting, or PostgreSQL is not running.
 
 ```bash
 docker compose logs --no-log-prefix --tail 50 backend
 ```
 
-3. Did it start after a new version? Go back: [Return to an earlier version](#return-to-an-earlier-version).
-4. Otherwise start it again. Docker restarts a program that ended, but not one that hangs.
+4. Did it start after a new version? Go back: [Return to an earlier version](#return-to-an-earlier-version).
+5. Otherwise start it again. Docker restarts a program that ended, but not one that hangs.
 
 ```bash
 docker compose restart backend
 ```
+
+### NoDatabaseConnection
+
+Requests waited 5 seconds for a database connection and got none. Users saw "Hệ thống đang bận" (the system is busy). Nothing was changed by these requests, so no money is at risk.
+
+1. Is PostgreSQL running? If not, start it with `docker compose start postgres`. The backend finds it again by itself.
+
+```bash
+docker compose ps -a postgres
+```
+
+2. If it runs, look for what keeps it busy. The oldest transaction is first:
+
+```sql
+SELECT pid, now() - xact_start AS running, state, wait_event_type, left(query, 80) AS query
+FROM pg_stat_activity WHERE usename = 'wallet_app' AND xact_start IS NOT NULL ORDER BY xact_start LIMIT 10;
+```
+
+3. A transaction that runs for minutes blocks others. End it with its `pid`. It is rolled back completely:
+
+```sql
+SELECT pg_terminate_backend(PID);
+```
+
+4. Many short ones mean too much traffic. The dashboard shows the requests per second and the connections in use.
+
+If the alert ended by itself, PostgreSQL was away for a moment, for example during an update.
 
 ### ServerErrors
 
@@ -83,7 +111,7 @@ A request failed with a bug or a missing service. The user saw "Unexpected error
 docker compose logs --no-log-prefix --since 1h backend | grep '"message":"Unexpected error"' | tail -5
 ```
 
-- `Connection` or `SQLTransientConnectionException`: PostgreSQL is down or overloaded. See `docker compose ps -a postgres`.
+- `JDBCConnectionException`: PostgreSQL stopped in the middle of a request. See [NoDatabaseConnection](#nodatabaseconnection).
 - `was hashed with another app.pin.key`: `PIN_KEY` in `.env` is wrong. Put the right one back and run `docker compose up -d backend`. If it is lost, see [`deploy/README.md`](../deploy/README.md).
 - Anything else is a bug. Money is safe: a failed request is rolled back completely. Open an issue with the stack trace, without user data.
 

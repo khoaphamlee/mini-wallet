@@ -10,6 +10,8 @@ info:
     - All timestamps are ISO 8601 in UTC.
     - Errors follow RFC 9457 Problem Details with two extra fields: `code` and `traceId`.
     - Endpoints that create money movements require an `Idempotency-Key` header.
+    - Every endpoint can answer 503 `SERVICE_BUSY` when no database connection is free. Nothing was changed, so the
+      request can be sent again.
 
     See docs/PRD.md for business rules and docs/architecture.md for design details.
 servers:

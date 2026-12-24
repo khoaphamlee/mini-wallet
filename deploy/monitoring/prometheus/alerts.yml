@@ -14,6 +14,16 @@ groups:
           summary: The backend does not answer
           description: Prometheus could not read its metrics for 2 minutes. See docker compose ps and docker compose logs backend.
 
+      - alert: NoDatabaseConnection
+        # Requests answered with 503, which the next alert does not count. While PostgreSQL is down the
+        # metrics cannot be read either, so ApplicationDown comes first and this alert after it.
+        expr: sum(increase(hikaricp_connections_timeout_total{job="backend"}[5m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Requests got no database connection
+          description: 'About {{ $value | printf "%.0f" }} times in 5 minutes, nothing was free within 5 seconds. PostgreSQL is down or overloaded.'
+
       - alert: ServerErrors
         # The counter of an error only appears with the first error, and increase() does not see a value
         # that was there from the beginning. So a new counter counts with its whole value.

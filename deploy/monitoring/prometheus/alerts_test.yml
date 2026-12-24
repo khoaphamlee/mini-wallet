@@ -23,6 +23,26 @@ tests:
               summary: The backend does not answer
               description: Prometheus could not read its metrics for 2 minutes. See docker compose ps and docker compose logs backend.
 
+  - name: requests without a database connection
+    interval: 15s
+    input_series:
+      - series: hikaricp_connections_timeout_total{job="backend", pool="HikariPool-1"}
+        values: 0x20 4x40
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NoDatabaseConnection
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NoDatabaseConnection
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Requests got no database connection
+              description: 'About 4 times in 5 minutes, nothing was free within 5 seconds. PostgreSQL is down or overloaded.'
+      - eval_time: 12m
+        alertname: NoDatabaseConnection
+        exp_alerts: []
+
   - name: the very first error 500 is found, and the alert ends
     interval: 15s
     input_series:
