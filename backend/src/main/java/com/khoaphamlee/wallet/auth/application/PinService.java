@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,13 +32,13 @@ public class PinService {
     private static final Logger log = LoggerFactory.getLogger(PinService.class);
 
     private final UserRepository users;
-    private final PasswordEncoder passwordEncoder;
+    private final PinHasher pinHasher;
     private final AuditService auditService;
     private final Clock clock;
 
-    public PinService(UserRepository users, PasswordEncoder passwordEncoder, AuditService auditService, Clock clock) {
+    public PinService(UserRepository users, PinHasher pinHasher, AuditService auditService, Clock clock) {
         this.users = users;
-        this.passwordEncoder = passwordEncoder;
+        this.pinHasher = pinHasher;
         this.auditService = auditService;
         this.clock = clock;
     }
@@ -63,7 +62,7 @@ public class PinService {
             }
             check(user, currentPin);
         }
-        user.changePin(passwordEncoder.encode(newPin));
+        user.changePin(pinHasher.hash(userId, newPin));
         auditService.record(pinWasSet ? AuditAction.PIN_CHANGED : AuditAction.PIN_SET, userId);
     }
 
@@ -83,6 +82,10 @@ public class PinService {
             throw new BusinessException(ErrorCode.PIN_NOT_SET);
         }
         check(user, pin);
+        if (pinHasher.isWithoutKey(user.getPinHash())) {
+            // Only now is the PIN known, so this is the moment to replace a hash from before ADR 0010.
+            user.changePin(pinHasher.hash(userId, pin));
+        }
     }
 
     private void check(User user, String pin) {
@@ -91,7 +94,7 @@ public class PinService {
             // Do not compare the PIN: the answer must not reveal whether this guess was correct.
             throw new BusinessException(ErrorCode.PIN_LOCKED);
         }
-        if (passwordEncoder.matches(pin, user.getPinHash())) {
+        if (pinHasher.matches(user.getId(), pin, user.getPinHash())) {
             user.recordCorrectPin();
             return;
         }

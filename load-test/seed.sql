@@ -1,6 +1,6 @@
 -- Test data for the load tests: 5,000 customers and 500,000 transactions over the last year.
 -- Customer 1 has 100,000 of them (NFR-4). All sums match the ledger, so the reconciliation finds nothing.
--- Every customer has the PIN 246810. Only for the separate database that run.sh starts.
+-- Customers 1 to 2,000 have the PIN 246810. Only for the separate database that run.sh starts.
 \set ON_ERROR_STOP on
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -10,11 +10,16 @@ CREATE FUNCTION pg_temp.user_id(n bigint) RETURNS uuid LANGUAGE sql IMMUTABLE AS
 CREATE FUNCTION pg_temp.wallet_id(n bigint) RETURNS uuid LANGUAGE sql IMMUTABLE AS
     $$ SELECT ('00000000-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid $$;
 
--- BCrypt with cost 10, like the application. One hash for everybody, because 5,000 would take minutes.
-INSERT INTO users (id, email, phone, full_name, password_hash, pin_hash, role, status)
+INSERT INTO users (id, email, phone, full_name, password_hash, role, status)
 SELECT pg_temp.user_id(n), 'load-' || n || '@example.com', '+849' || lpad(n::text, 8, '0'), 'Load Test ' || n,
-       '!', pin.hash, 'CUSTOMER', 'ACTIVE'
-FROM generate_series(1, 5000) n, (SELECT crypt('246810', gen_salt('bf', 10)) AS hash OFFSET 0) pin;
+       '!', 'CUSTOMER', 'ACTIVE'
+FROM generate_series(1, 5000) n;
+
+-- The same as PinHasher. Every user needs an own hash, so this takes a while.
+UPDATE users
+SET pin_hash = substr(encode(hmac('key id', :'pin_key', 'sha256'), 'hex'), 1, 8) || ':'
+    || crypt(encode(hmac('pin:' || id || ':246810', :'pin_key', 'sha256'), 'base64'), gen_salt('bf', 8))
+WHERE id BETWEEN pg_temp.user_id(1) AND pg_temp.user_id(2000);
 
 INSERT INTO wallets (id, user_id, type)
 SELECT pg_temp.wallet_id(n), pg_temp.user_id(n), 'USER' FROM generate_series(1, 5000) n;

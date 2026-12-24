@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** PIN checks as transfers will use them (BR-06), and requests that arrive at the same time. */
@@ -82,6 +83,36 @@ class PinServiceTests {
         jdbcTemplate.update("UPDATE users SET pin_locked_until = now() - INTERVAL '1 second' WHERE id = ?", userId);
 
         assertThatCode(() -> pinService.verify(userId, PIN)).doesNotThrowAnyException();
+        assertThat(failedAttempts(userId)).isZero();
+    }
+
+    /** Hashes from before ADR 0010 have no key. The correct PIN is needed to replace them. */
+    @Test
+    void oldHashIsReplacedAtTheFirstCorrectPin() {
+        UUID userId = registerUser();
+        String oldHash = new BCryptPasswordEncoder().encode(PIN);
+        jdbcTemplate.update("UPDATE users SET pin_hash = ? WHERE id = ?", oldHash, userId);
+
+        assertFailsWith(ErrorCode.INVALID_PIN, () -> pinService.verify(userId, WRONG_PIN));
+        assertThat(pinHash(userId)).isEqualTo(oldHash);
+
+        pinService.verify(userId, PIN);
+        String newHash = pinHash(userId);
+        assertThat(newHash).contains(":$2a$08$");
+
+        pinService.verify(userId, PIN);
+        assertThat(pinHash(userId)).isEqualTo(newHash);
+        assertFailsWith(ErrorCode.INVALID_PIN, () -> pinService.verify(userId, WRONG_PIN));
+    }
+
+    /** A server with the wrong key must not lock its users. */
+    @Test
+    void hashOfAnotherKeyIsNotCountedAsAWrongPin() {
+        UUID userId = registerUserWithPin();
+        jdbcTemplate.update("UPDATE users SET pin_hash = 'ffffffff' || substr(pin_hash, 9) WHERE id = ?", userId);
+
+        assertThatThrownBy(() -> pinService.verify(userId, PIN)).isInstanceOf(IllegalStateException.class);
+
         assertThat(failedAttempts(userId)).isZero();
     }
 
@@ -172,6 +203,10 @@ class PinServiceTests {
         return registrationService
                 .register(randomEmail(), randomPhone(), "Test User", "Password1")
                 .getId();
+    }
+
+    private String pinHash(UUID userId) {
+        return jdbcTemplate.queryForObject("SELECT pin_hash FROM users WHERE id = ?", String.class, userId);
     }
 
     private int failedAttempts(UUID userId) {

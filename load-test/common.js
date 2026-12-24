@@ -3,6 +3,7 @@ import encoding from 'k6/encoding';
 
 export const URL = 'http://caddy/api/v1';
 export const CUSTOMERS = 5000;
+export const CUSTOMERS_WITH_PIN = 2000;
 
 // Same ids as in seed.sql.
 const userId = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

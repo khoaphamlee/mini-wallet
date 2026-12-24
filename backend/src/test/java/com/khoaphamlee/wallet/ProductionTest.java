@@ -37,6 +37,7 @@ import org.springframework.test.context.ActiveProfiles;
             "MAIL_PASSWORD=unused",
             "MAIL_FROM=unused",
             "JWT_SECRET=test-secret-that-is-only-used-in-this-test",
+            "PIN_KEY=test-key-that-is-only-used-in-this-test",
             "CORS_ALLOWED_ORIGINS=https://wallet.example.com",
             "MOCK_GATEWAY_BASE_URL=https://wallet.example.com",
             "MOCK_GATEWAY_SECRET=test-secret-that-is-only-used-in-this-test"

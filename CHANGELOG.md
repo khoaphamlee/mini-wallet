@@ -23,6 +23,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - In production the application connects as a database user that can only add to the ledger and the audit log, never change them. Flyway uses another user. New settings: `DB_OWNER_USERNAME` and `DB_OWNER_PASSWORD`
 - Entries of the audit log are deleted after 12 months, because they contain IP addresses
 - Spring Boot 4.2.1, because 4.1.2 and its Tomcat 11.0.27 have known vulnerabilities. The affected features are not used here
+- PIN hashes need a secret key that is not in the database, so a stolen database is not enough to guess PINs. Existing PINs keep working. New setting: `PIN_KEY` (at least 32 bytes). If it is lost, all users need a new PIN
 - `Content-Security-Policy` and `Referrer-Policy` on every response of the API
 - Passwords and PINs with a wrong format are no longer logged when DEBUG logs of Spring are on
 - PostgreSQL and Redis from `docker-compose.yml` only accept connections from the same computer

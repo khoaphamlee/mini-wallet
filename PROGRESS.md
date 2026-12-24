@@ -69,7 +69,7 @@ GitHub issue numbers in brackets. Project board: GitHub Projects "Mini Wallet" (
 
 ### Not started
 
-- [ ] Week 12 — Measure and polish: README, demo GIF, runbook, tag `v1.0.0`. The k6 load tests are done, NFR-3 is not met yet
+- [ ] Week 12 — Measure and polish: README, demo GIF, runbook, tag `v1.0.0`. The k6 load tests are done
 
 ## Decisions made during implementation
 
@@ -119,10 +119,16 @@ These are settled and already in the code, but not written in `docs/` (or only p
 - `@ProductionTest` starts a real Tomcat with `application-prod.yaml`. It switches JSON logs off, because the log format belongs to the whole JVM. A new `${VARIABLE}` in that file must be added there.
 - The deployment uses `/actuator/health/readiness` (PostgreSQL only), because `/actuator/health` is 503 while Redis is down.
 
+**PIN hashes (ADR 0010)**
+
+- Only `PinHasher` may create or compare a PIN hash. `PasswordEncoder` is for passwords.
+- A hash made with another key is an error 500 and not a wrong PIN. Otherwise a wrong `PIN_KEY` would lock all users.
+- `load-test/seed.sql` creates the same hashes in SQL. Change both together.
+
 **Load tests (NFR-3, NFR-4)**
 
-- Results are in `docs/performance.md`, the scripts in `load-test/`. NFR-3 is **not met**: BCrypt with cost 10 allows less than 100 transfers per second on 10 cores. The user has to decide between a cheaper hash with a secret key and a lower target.
-- The scripts sign their own access tokens and let 5,000 customers take turns, because of the limits of 5 logins and 10 transfers per minute.
+- Results are in `docs/performance.md`, the scripts in `load-test/`. Both targets are met since ADR 0010.
+- The scripts sign their own access tokens and let 2,000 customers take turns, because of the limits of 5 logins and 10 transfers per minute.
 - Repeat every measurement. A run right after an overloaded one is much slower, because the backend still has work left.
 
 **Test coverage (NFR-9)**
@@ -358,6 +364,5 @@ These are settled and already in the code, but not written in `docs/` (or only p
 
 1. Decided on 2026-12-24: everything that is free comes first. #75 and #76 are on hold, because they need a VPS, a domain and a storage for backups.
 2. #74: the user creates a Telegram bot and runs `deploy/setup-telegram.sh`, which sends a test alert. Then close #74 and #55.
-3. Decide about NFR-3 (`docs/performance.md`, "Open decision"). It needs an ADR, because it changes how PINs are hashed.
-4. The rest of week 12 that needs no server: README, demo GIF, runbook. No issues yet.
-5. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).
+3. The rest of week 12 that needs no server: README, demo GIF, runbook. No issues yet.
+4. After each issue: update this file (move the item to Done, add any new decision), and give the user a short Vietnamese summary of the concepts used (see CLAUDE.md).

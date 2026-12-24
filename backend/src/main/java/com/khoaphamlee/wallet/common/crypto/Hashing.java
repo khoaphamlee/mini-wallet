@@ -5,7 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Hash helpers shared by several modules. Not for passwords or PINs: those use BCrypt. */
+/** Hash helpers shared by several modules. Not for passwords or PINs: those need BCrypt. */
 public final class Hashing {
 
     private Hashing() {}

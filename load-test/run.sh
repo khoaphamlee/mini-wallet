@@ -30,6 +30,7 @@ APP_DB_PASSWORD=$(secret)
 REDIS_PASSWORD=$(secret)
 RABBITMQ_PASSWORD=$(secret)
 JWT_SECRET=$(secret)
+PIN_KEY=$(secret)
 MOCK_GATEWAY_SECRET=$(secret)
 MAILPIT_PASSWORD=$(secret)
 GRAFANA_PASSWORD=$(secret)
@@ -45,7 +46,7 @@ fi
 compose up -d --build --wait caddy mailpit
 if [ "$(sql -Atc "SELECT count(*) FROM users")" = 0 ]; then
     echo "Creating 5,000 customers and 500,000 transactions..."
-    sql < seed.sql
+    sql -v pin_key="$(sed -n 's/^PIN_KEY=//p' .env)" < seed.sql
 fi
 
 status=0

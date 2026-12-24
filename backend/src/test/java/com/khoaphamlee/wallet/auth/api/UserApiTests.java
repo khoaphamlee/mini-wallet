@@ -3,6 +3,7 @@ package com.khoaphamlee.wallet.auth.api;
 import static com.khoaphamlee.wallet.auth.AuthTestData.randomEmail;
 import static com.khoaphamlee.wallet.auth.AuthTestData.randomPhone;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.khoaphamlee.wallet.TestcontainersConfiguration;
+import com.khoaphamlee.wallet.auth.application.PinService;
 import com.khoaphamlee.wallet.auth.application.RegistrationService;
 import com.khoaphamlee.wallet.auth.domain.User;
 import com.khoaphamlee.wallet.auth.infra.JwtService;
@@ -24,7 +26,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -51,7 +52,7 @@ class UserApiTests {
     private JwtService jwtService;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
+    private PinService pinService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -96,8 +97,8 @@ class UserApiTests {
         putPin(userId, "{\"newPin\": \"001234\"}").andExpect(status().isNoContent());
 
         String hash = pinHash(userId);
-        assertThat(hash).startsWith("$2a$10$");
-        assertThat(passwordEncoder.matches("001234", hash)).isTrue();
+        assertThat(hash).contains(":$2a$08$").doesNotContain("001234");
+        assertThatCode(() -> pinService.verify(userId, "001234")).doesNotThrowAnyException();
     }
 
     @Test
@@ -113,7 +114,7 @@ class UserApiTests {
         assertThat(pinHash(userId)).isEqualTo(oldHash);
 
         putPin(userId, "{\"currentPin\": \"123456\", \"newPin\": \"222222\"}").andExpect(status().isNoContent());
-        assertThat(passwordEncoder.matches("222222", pinHash(userId))).isTrue();
+        assertThatCode(() -> pinService.verify(userId, "222222")).doesNotThrowAnyException();
     }
 
     @Test
